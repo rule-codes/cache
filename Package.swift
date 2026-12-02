@@ -31,7 +31,6 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/effect", branch: "main"),
-        .package(url: "https://github.com/rule-codes/async-waiter", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/array",
             branch: "main"
@@ -92,7 +91,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Effect", package: "effect"),
-                .product(name: "Async Waiter", package: "async-waiter"),
+                .product(name: "Async Waiter", package: "async"),
                 .product(name: "Array Primitive", package: "array"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Async", package: "async"),
