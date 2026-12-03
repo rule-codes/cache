@@ -12,18 +12,7 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(
-            name: "Cache",
-            targets: ["Cache"]
-        ),
-        .library(
-            name: "Cache Standard Library Integration",
-            targets: ["Cache Standard Library Integration"]
-        ),
-        .library(
-            name: "Cache Apple Foundation Integration",
-            targets: ["Cache Apple Foundation Integration"]
-        ),
+        .library(name: "Cache", targets: ["Cache"])
     ],
     traits: [
         .trait(name: "Effect", description: "Absorbed swift-cache-effect APIs")
@@ -78,14 +67,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/store", branch: "main"),
     ],
     targets: [
-        .testTarget(
-            name: "Absorbed swift-cache-effect Tests",
-            dependencies: [
-                .target(name: "Cache"),
-                .product(name: "Effect", package: "effect"),
-            ],
-            path: "Tests/Absorbed swift-cache-effect"
-        ),
         .target(
             name: "Cache",
             dependencies: [
@@ -119,23 +100,13 @@ let package = Package(
                 .product(name: "Store", package: "store"),
             ]
         ),
-        .target(
-            name: "Cache Standard Library Integration",
-            dependencies: [.target(name: "Cache")]
-        ),
-        .target(
-            name: "Cache Apple Foundation Integration",
-            dependencies: [
-                .target(name: "Cache"),
-                .target(name: "Cache Standard Library Integration"),
-            ]
-        ),
         .testTarget(
             name: "Cache Tests",
             dependencies: [
                 .target(name: "Cache"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Async", package: "async"),
+                .product(name: "Effect", package: "effect"),
                 .product(name: "Lock", package: "lock"),
                 .product(name: "Hash Table Primitive", package: "hash-table"),
             ]
