@@ -12,7 +12,7 @@ public import Lock
 public import Queue
 import Standard_Library_Extensions
 public import Storage
-import _Concurrency
+public import _Concurrency
 
 public struct Cache<Key: Hashable & Sendable, Value: Sendable>: Sendable {
     @usableFromInline
