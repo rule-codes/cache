@@ -1,3 +1,4 @@
+import Cardinal
 import Testing
 
 @testable import Cache
@@ -9,20 +10,20 @@ struct `Cache.Bounded Tests` {
     @Suite struct Integration {}
 
     @Test
-    func `insert then getValue returns the value`() {
+    func `insert then value returns the value`() {
         var cache = Cache<String, Int>.Bounded(capacity: 4)
         cache.insert(42, forKey: "answer")
 
-        #expect(cache.getValue(forKey: "answer") == 42)
+        #expect(cache.value(forKey: "answer") == 42)
         #expect(cache.count == 1)
         #expect(cache.isEmpty == false)
     }
 
     @Test
-    func `getValue for a missing key returns nil`() {
+    func `value for a missing key returns nil`() {
         let cache = Cache<String, Int>.Bounded(capacity: 4)
 
-        #expect(cache.getValue(forKey: "missing") == nil)
+        #expect(cache.value(forKey: "missing") == nil)
         #expect(cache.isEmpty)
     }
 
@@ -33,9 +34,9 @@ struct `Cache.Bounded Tests` {
         cache.insert(2, forKey: "b")
         cache.insert(3, forKey: "c")
 
-        #expect(cache.getValue(forKey: "a") == nil)
-        #expect(cache.getValue(forKey: "b") == 2)
-        #expect(cache.getValue(forKey: "c") == 3)
+        #expect(cache.value(forKey: "a") == nil)
+        #expect(cache.value(forKey: "b") == 2)
+        #expect(cache.value(forKey: "c") == 3)
         #expect(cache.count == 2)
     }
 
@@ -48,10 +49,10 @@ struct `Cache.Bounded Tests` {
         }
         #expect(cache.count == 3)
 
-        #expect(cache.getValue(forKey: 7) == 7)
-        #expect(cache.getValue(forKey: 8) == 8)
-        #expect(cache.getValue(forKey: 9) == 9)
-        #expect(cache.getValue(forKey: 6) == nil)
+        #expect(cache.value(forKey: 7) == 7)
+        #expect(cache.value(forKey: 8) == 8)
+        #expect(cache.value(forKey: 9) == 9)
+        #expect(cache.value(forKey: 6) == nil)
     }
 
     @Test
@@ -60,8 +61,8 @@ struct `Cache.Bounded Tests` {
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
 
-        #expect(cache.getValue(forKey: "a") == nil)
-        #expect(cache.getValue(forKey: "b") == 2)
+        #expect(cache.value(forKey: "a") == nil)
+        #expect(cache.value(forKey: "b") == 2)
         #expect(cache.count == 1)
     }
 
@@ -73,8 +74,8 @@ struct `Cache.Bounded Tests` {
         cache.insert(10, forKey: "a")
 
         #expect(cache.count == 2)
-        #expect(cache.getValue(forKey: "a") == 10)
-        #expect(cache.getValue(forKey: "b") == 2)
+        #expect(cache.value(forKey: "a") == 10)
+        #expect(cache.value(forKey: "b") == 2)
     }
 
     @Test
@@ -85,9 +86,9 @@ struct `Cache.Bounded Tests` {
         cache.insert(10, forKey: "a")
         cache.insert(3, forKey: "c")
 
-        #expect(cache.getValue(forKey: "a") == nil)
-        #expect(cache.getValue(forKey: "b") == 2)
-        #expect(cache.getValue(forKey: "c") == 3)
+        #expect(cache.value(forKey: "a") == nil)
+        #expect(cache.value(forKey: "b") == 2)
+        #expect(cache.value(forKey: "c") == 3)
     }
 
     @Test
@@ -100,8 +101,8 @@ struct `Cache.Bounded Tests` {
         #expect(cache.count == 1)
 
         cache.insert(3, forKey: "c")
-        #expect(cache.getValue(forKey: "a") == 1)
-        #expect(cache.getValue(forKey: "c") == 3)
+        #expect(cache.value(forKey: "a") == 1)
+        #expect(cache.value(forKey: "c") == 3)
         #expect(cache.count == 2)
     }
 
@@ -124,10 +125,10 @@ struct `Cache.Bounded Tests` {
 
         #expect(cache.isEmpty)
         #expect(cache.count == 0)
-        #expect(cache.getValue(forKey: "a") == nil)
+        #expect(cache.value(forKey: "a") == nil)
 
         cache.insert(3, forKey: "c")
-        #expect(cache.getValue(forKey: "c") == 3)
+        #expect(cache.value(forKey: "c") == 3)
     }
 
     @Test
@@ -139,9 +140,9 @@ struct `Cache.Bounded Tests` {
 
         cache.filter { _, value in value % 2 == 1 }
 
-        #expect(cache.getValue(forKey: "a") == 1)
-        #expect(cache.getValue(forKey: "b") == nil)
-        #expect(cache.getValue(forKey: "c") == 3)
+        #expect(cache.value(forKey: "a") == 1)
+        #expect(cache.value(forKey: "b") == nil)
+        #expect(cache.value(forKey: "c") == 3)
         #expect(cache.count == 2)
     }
 
@@ -156,10 +157,10 @@ struct `Cache.Bounded Tests` {
         cache.insert(4, forKey: "d")
         cache.insert(5, forKey: "e")
 
-        #expect(cache.getValue(forKey: "b") == nil)
-        #expect(cache.getValue(forKey: "c") == 3)
-        #expect(cache.getValue(forKey: "d") == 4)
-        #expect(cache.getValue(forKey: "e") == 5)
+        #expect(cache.value(forKey: "b") == nil)
+        #expect(cache.value(forKey: "c") == 3)
+        #expect(cache.value(forKey: "d") == 4)
+        #expect(cache.value(forKey: "e") == 5)
         #expect(cache.count == 3)
     }
 
@@ -172,21 +173,14 @@ struct `Cache.Bounded Tests` {
         cache.filter { _, _ in true }
 
         #expect(cache.count == 2)
-        #expect(cache.getValue(forKey: "a") == 1)
-        #expect(cache.getValue(forKey: "b") == 2)
+        #expect(cache.value(forKey: "a") == 1)
+        #expect(cache.value(forKey: "b") == 2)
     }
 
     @Test
     func `zero capacity traps`() async {
         await #expect(processExitsWith: .failure) {
             _ = Cache<String, Int>.Bounded(capacity: 0)
-        }
-    }
-
-    @Test
-    func `negative capacity traps`() async {
-        await #expect(processExitsWith: .failure) {
-            _ = Cache<String, Int>.Bounded(capacity: -1)
         }
     }
 
@@ -199,10 +193,10 @@ struct `Cache.Bounded Tests` {
         copy.insert(2, forKey: "b")
         copy.removeValue(forKey: "a")
 
-        #expect(cache.getValue(forKey: "a") == 1)
+        #expect(cache.value(forKey: "a") == 1)
         #expect(cache.count == 1)
-        #expect(copy.getValue(forKey: "a") == nil)
-        #expect(copy.getValue(forKey: "b") == 2)
+        #expect(copy.value(forKey: "a") == nil)
+        #expect(copy.value(forKey: "b") == 2)
     }
 
     @Test
@@ -217,25 +211,25 @@ struct `Cache.Bounded Tests` {
         cache.insert(Box(10), forKey: Box(1))
         cache.insert(Box(20), forKey: Box(2))
 
-        #expect(cache.getValue(forKey: Box(1)) == nil)
-        #expect(cache.getValue(forKey: Box(2))?.number == 20)
+        #expect(cache.value(forKey: Box(1)) == nil)
+        #expect(cache.value(forKey: Box(2))?.number == 20)
     }
 
     @Test
     func `an actor owns one and tasks share it through the actor`() async {
         actor Owner {
             var cache = Cache<Int, Int>.Bounded(capacity: 8)
-            func insert(_ value: Int, forKey key: Int) { cache.insert(value, forKey: key) }
+            func insert(_ entries: [(key: Int, value: Int)]) {
+                entries.forEach { cache.insert($0.value, forKey: $0.key) }
+            }
             var count: Int { cache.count }
         }
         let owner = Owner()
 
         await withTaskGroup(of: Void.self) { group in
-            for worker in 0..<16 {
+            (0..<16).forEach { worker in
                 group.addTask {
-                    for iteration in 0..<50 {
-                        await owner.insert(iteration, forKey: worker * 1000 + iteration)
-                    }
+                    await owner.insert((0..<50).map { (key: worker * 1000 + $0, value: $0) })
                 }
             }
         }

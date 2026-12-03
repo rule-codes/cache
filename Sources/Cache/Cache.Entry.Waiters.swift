@@ -22,6 +22,6 @@ extension Cache.Entry {
 extension Cache.Entry.Waiters {
 
     @usableFromInline
-    typealias Outcome = Result<Value, any Swift::Error>
+    typealias Outcome = Result<Value, Cache.Error>
 
 }

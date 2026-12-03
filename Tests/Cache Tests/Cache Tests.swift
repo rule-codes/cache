@@ -22,7 +22,7 @@ extension Outcome {
 }
 
 @Suite
-struct Tests {
+struct `Cache Tests` {
     @Suite struct Unit {}
     @Suite struct `Edge Case` {}
     @Suite struct Integration {}
@@ -46,36 +46,36 @@ struct Tests {
     @Test
     func `false conditional removal preserves a ready value`() {
         let cache = Cache<String, Int>()
-        cache.setValue(42, for: "answer")
+        cache.keep(42, for: "answer")
 
         let removed = cache.removeValue(for: "answer") { $0 != 42 }
 
         #expect(removed == nil)
-        #expect(cache.cachedValue(for: "answer") == 42)
+        #expect(cache.cached(for: "answer") == 42)
     }
 
     @Test
     func `true conditional removal removes a ready value`() {
         let cache = Cache<String, Int>()
-        cache.setValue(42, for: "answer")
+        cache.keep(42, for: "answer")
 
         let removed = cache.removeValue(for: "answer") { $0 == 42 }
 
         #expect(removed == 42)
-        #expect(cache.cachedValue(for: "answer") == nil)
+        #expect(cache.cached(for: "answer") == nil)
     }
 
     @Test
     func `a conditional removal predicate can read the same cache`() {
         let cache = Cache<String, Int>()
-        cache.setValue(42, for: "answer")
+        cache.keep(42, for: "answer")
 
         let removed = cache.removeValue(for: "answer") { value in
-            cache.cachedValue(for: "answer") == value
+            cache.cached(for: "answer") == value
         }
 
         #expect(removed == 42)
-        #expect(cache.cachedValue(for: "answer") == nil)
+        #expect(cache.cached(for: "answer") == nil)
     }
 
     #if DEBUG
@@ -85,7 +85,7 @@ struct Tests {
             let producerStarted = Async.Gate()
             let releaseProducer = Async.Gate()
             let waiterEnqueued = Async.Gate()
-            cache.setValue(0, for: "record")
+            cache.keep(0, for: "record")
 
             let firstRemoval = cache.removeValue(for: "record") { $0 == 0 }
             #expect(firstRemoval == 0)
@@ -113,7 +113,7 @@ struct Tests {
 
             #expect(try await producer.value == 42)
             #expect(try await waiter.value == 42)
-            #expect(cache.cachedValue(for: "record") == 42)
+            #expect(cache.cached(for: "record") == 42)
         }
     #endif
 
@@ -194,6 +194,7 @@ struct Tests {
         func `cancelling the computing caller makes it and its waiters throw cancelled`() async throws {
             let cache = Cache<String, Int>()
             let producerStarted = Async.Gate()
+            let producerCancelled = Async.Gate()
             let waiterEnqueued = Async.Gate()
 
             let producer = Task { () -> Result<Int, Cache<String, Int>.Error> in
@@ -201,8 +202,10 @@ struct Tests {
                     return .success(
                         try await cache.value(for: "slow") {
                             _ = producerStarted.open()
-                            while !Task.isCancelled {
-                                await Task.yield()
+                            await withTaskCancellationHandler {
+                                await producerCancelled.wait()
+                            } onCancel: {
+                                _ = producerCancelled.open()
                             }
                             throw CancellationError()
                         }
@@ -229,14 +232,16 @@ struct Tests {
                 switch await task.value {
                 case .failure(.cancelled):
                     break
+
                 case .failure(let error):
                     Issue.record("expected the \(name) to throw .cancelled, got \(error)")
+
                 case .success(let value):
                     Issue.record("expected the \(name) to throw .cancelled, got \(value)")
                 }
             }
 
-            #expect(cache.cachedValue(for: "slow") == nil)
+            #expect(cache.cached(for: "slow") == nil)
             #expect(cache.isEmpty)
         }
     #endif
@@ -265,6 +270,6 @@ struct Tests {
         let recovered = try await cache.value(for: "flaky") { 42 }
         #expect(recovered == 42)
 
-        #expect(cache.cachedValue(for: "flaky") == 42)
+        #expect(cache.cached(for: "flaky") == 42)
     }
 }

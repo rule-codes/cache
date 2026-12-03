@@ -38,39 +38,11 @@ extension Cache {
 }
 
 extension __CacheTraces {
-    /// A value a key keeps, and its number: no other value this table kept has it.
-    public struct Kept {
-        public let value: Value
-        public let number: Int
-
-        @inlinable
-        init(value: Value, number: Int) {
-            self.value = value
-            self.number = number
-        }
-    }
-
-    /// How often a value was found, how often one was kept, and how many keys were forgotten.
-    public struct Count: Sendable, Hashable {
-        public var found = 0
-        public var made = 0
-        public var forgotten = 0
-
-        @inlinable
-        public init(found: Int = 0, made: Int = 0, forgotten: Int = 0) {
-            self.found = found
-            self.made = made
-            self.forgotten = forgotten
-        }
-    }
-}
-
-extension __CacheTraces {
     /// The latest value kept under a key that `holds`, or nil. It is a use of the key.
     @inlinable
     public mutating func found(_ key: Hash.Once<Key>, where holds: (Value) -> Bool = { _ in true }) -> Kept? {
         guard let found = spans.value(for: key)?.first(where: { holds($0.value) }) else { return nil }
-        counts.found += 1
+        counts.found += .one
         return found
     }
 
@@ -80,11 +52,11 @@ extension __CacheTraces {
     public mutating func keep(_ value: Value, for key: Hash.Once<Key>) -> Kept {
         let kept = Kept(value: value, number: next)
         next += 1
-        counts.made += 1
+        counts.made += .one
         var list = spans.value(for: key) ?? []
         list.insert(kept, at: 0)
         if list.count > Int(clamping: variants) { list.removeLast() }
-        counts.forgotten += spans.keep(list, for: key).count
+        counts.forgotten += Cardinal(UInt(spans.keep(list, for: key).count))
         return kept
     }
 
@@ -104,5 +76,3 @@ extension __CacheTraces {
 }
 
 extension __CacheTraces: Sendable where Key: Sendable, Value: Sendable {}
-
-extension __CacheTraces.Kept: Sendable where Key: Sendable, Value: Sendable {}

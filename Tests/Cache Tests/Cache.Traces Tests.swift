@@ -50,7 +50,7 @@ import Testing
     }
 
     @Test func `a failure is thrown and not kept`() {
-        struct Failure: Error {}
+        struct Failure: Swift.Error {}
         var table = Cache<Int, Int>.Traces(capacity: 64)
         #expect(throws: Failure.self) { try table.value(for: 1) { () throws(Failure) -> Int in throw Failure() } }
         #expect(table.value(for: 1) { 2 }.value == 2)
@@ -58,7 +58,7 @@ import Testing
 
     @Test func `a key not asked for during a whole span is forgotten`() {
         var table = Cache<Int, Int>.Traces(capacity: 10)
-        for key in 0..<400 { _ = table.value(for: key) { key } }
+        (0..<400).forEach { key in _ = table.value(for: key) { key } }
         #expect(table.counted == .init(made: 400, forgotten: 380))
         #expect(table.found(Hash.Once(0)) == nil)
         #expect(table.found(Hash.Once(399)) != nil)

@@ -1,3 +1,5 @@
+public import Cardinal
+
 /// A cache that is a plain value and holds at most `capacity` entries, letting the oldest go first. It has no
 /// lock: whoever holds the value owns it (an actor, a task, or a `Lock` of the owner's own), and it is `Sendable`
 /// exactly when its keys and values are.
@@ -13,12 +15,12 @@ public struct __CacheBounded<Key: Hashable, Value> {
     var order: [Key] = []
 
     /// How many entries the cache holds before a new key lets the oldest go.
-    public let capacity: Int
+    public let capacity: Cardinal
 
     /// A cache that holds `capacity` entries. Traps unless `capacity` is positive.
     @inlinable
-    public init(capacity: Int) {
-        precondition(capacity > 0, "Cache.Bounded capacity must be positive")
+    public init(capacity: Cardinal) {
+        precondition(capacity > .zero, "Cache.Bounded capacity must be positive")
         self.capacity = capacity
     }
 }
@@ -39,7 +41,7 @@ extension __CacheBounded {
             return
         }
         order.append(key)
-        if entries.count > capacity {
+        if entries.count > Int(clamping: capacity) {
             let oldest = order.removeFirst()
             entries.removeValue(forKey: oldest)
         }
@@ -49,7 +51,7 @@ extension __CacheBounded {
 extension __CacheBounded {
 
     @inlinable
-    public func getValue(forKey key: Key) -> Value? {
+    public func value(forKey key: Key) -> Value? {
         entries[key]
     }
 
