@@ -10,7 +10,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `insert then getValue returns the value`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 4)
+        var cache = Cache<String, Int>.Bounded(capacity: 4)
         cache.insert(42, forKey: "answer")
 
         #expect(cache.getValue(forKey: "answer") == 42)
@@ -28,7 +28,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `insert beyond capacity evicts the oldest entry`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 2)
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
         cache.insert(3, forKey: "c")
@@ -41,7 +41,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `count never exceeds capacity`() {
-        let cache = Cache<Int, Int>.Bounded(capacity: 3)
+        var cache = Cache<Int, Int>.Bounded(capacity: 3)
         (0..<10).forEach { i in
             cache.insert(i, forKey: i)
             #expect(cache.count <= 3)
@@ -56,7 +56,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `capacity one always keeps the newest entry`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 1)
+        var cache = Cache<String, Int>.Bounded(capacity: 1)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
 
@@ -67,7 +67,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `replacing an existing key does not evict and does not grow`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 2)
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
         cache.insert(10, forKey: "a")
@@ -79,7 +79,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `replacement keeps the original insertion-order position`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 2)
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
         cache.insert(10, forKey: "a")
@@ -92,7 +92,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `removeValue returns the removed value and frees a slot`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 2)
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
 
@@ -107,7 +107,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `removeValue for a missing key returns nil`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 2)
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
         cache.insert(1, forKey: "a")
 
         #expect(cache.removeValue(forKey: "missing") == nil)
@@ -116,7 +116,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `removeAll empties the cache`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 3)
+        var cache = Cache<String, Int>.Bounded(capacity: 3)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
 
@@ -132,7 +132,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `filter retains only matching entries`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 4)
+        var cache = Cache<String, Int>.Bounded(capacity: 4)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
         cache.insert(3, forKey: "c")
@@ -147,7 +147,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `filter preserves eviction order of retained entries`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 3)
+        var cache = Cache<String, Int>.Bounded(capacity: 3)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
         cache.insert(3, forKey: "c")
@@ -165,7 +165,7 @@ struct `Cache.Bounded Tests` {
 
     @Test
     func `filter that keeps everything changes nothing`() {
-        let cache = Cache<String, Int>.Bounded(capacity: 2)
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
         cache.insert(1, forKey: "a")
         cache.insert(2, forKey: "b")
 
@@ -191,79 +191,55 @@ struct `Cache.Bounded Tests` {
     }
 
     @Test
-    func `concurrent inserts across distinct keys never exceed capacity`() async {
-        let capacity = 8
-        let cache = Cache<Int, Int>.Bounded(capacity: capacity)
+    func `a copy is a value of its own`() {
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
+        cache.insert(1, forKey: "a")
 
-        await withTaskGroup(of: Void.self) { group in
-            (0..<16).forEach { worker in
-                group.addTask {
-                    (0..<250).forEach { iteration in
-                        cache.insert(iteration, forKey: worker * 1000 + iteration)
-                    }
-                }
-            }
-        }
+        var copy = cache
+        copy.insert(2, forKey: "b")
+        copy.removeValue(forKey: "a")
 
-        #expect(cache.count == capacity)
-        #expect(cache.isEmpty == false)
-    }
-
-    @Test
-    func `concurrent mixed reads writes and removals stay consistent`() async {
-        let cache = Cache<Int, Int>.Bounded(capacity: 32)
-
-        await withTaskGroup(of: Void.self) { group in
-            (0..<4).forEach { worker in
-                group.addTask {
-                    (0..<500).forEach { iteration in
-                        cache.insert(worker, forKey: iteration % 64)
-                    }
-                }
-            }
-            (0..<4).forEach { _ in
-                group.addTask {
-                    (0..<500).forEach { iteration in
-                        if let value = cache.getValue(forKey: iteration % 64) {
-                            precondition(
-                                (0..<4).contains(value),
-                                "a read must observe a value some writer inserted"
-                            )
-                        }
-                    }
-                }
-            }
-            (0..<2).forEach { _ in
-                group.addTask {
-                    (0..<500).forEach { iteration in
-                        cache.removeValue(forKey: iteration % 64)
-                    }
-                }
-            }
-        }
-
-        #expect(cache.count <= 32)
-    }
-
-    @Test
-    func `concurrent replacement of one key under contention keeps a single entry`() async {
-        let cache = Cache<String, Int>.Bounded(capacity: 4)
-
-        await withTaskGroup(of: Void.self) { group in
-            (0..<8).forEach { worker in
-                group.addTask {
-                    (0..<500).forEach { _ in
-                        cache.insert(worker, forKey: "contended")
-                    }
-                }
-            }
-        }
-
+        #expect(cache.getValue(forKey: "a") == 1)
         #expect(cache.count == 1)
-        let survivor = cache.getValue(forKey: "contended")
-        #expect(survivor != nil)
-        if let survivor {
-            #expect((0..<8).contains(survivor))
+        #expect(copy.getValue(forKey: "a") == nil)
+        #expect(copy.getValue(forKey: "b") == 2)
+    }
+
+    @Test
+    func `keys and values need not be Sendable`() {
+        final class Box: Hashable {
+            let number: Int
+            init(_ number: Int) { self.number = number }
+            static func == (lhs: Box, rhs: Box) -> Bool { lhs.number == rhs.number }
+            func hash(into hasher: inout Hasher) { hasher.combine(number) }
         }
+        var cache = __CacheBounded<Box, Box>(capacity: 1)
+        cache.insert(Box(10), forKey: Box(1))
+        cache.insert(Box(20), forKey: Box(2))
+
+        #expect(cache.getValue(forKey: Box(1)) == nil)
+        #expect(cache.getValue(forKey: Box(2))?.number == 20)
+    }
+
+    @Test
+    func `an actor owns one and tasks share it through the actor`() async {
+        actor Owner {
+            var cache = Cache<Int, Int>.Bounded(capacity: 8)
+            func insert(_ value: Int, forKey key: Int) { cache.insert(value, forKey: key) }
+            var count: Int { cache.count }
+        }
+        let owner = Owner()
+
+        await withTaskGroup(of: Void.self) { group in
+            for worker in 0..<16 {
+                group.addTask {
+                    for iteration in 0..<50 {
+                        await owner.insert(iteration, forKey: worker * 1000 + iteration)
+                    }
+                }
+            }
+        }
+
+        #expect(await owner.count == 8)
     }
 }

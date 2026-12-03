@@ -1,102 +1,100 @@
-public import Lock
+/// A cache that is a plain value and holds at most `capacity` entries, letting the oldest go first. It has no
+/// lock: whoever holds the value owns it (an actor, a task, or a `Lock` of the owner's own), and it is `Sendable`
+/// exactly when its keys and values are.
+///
+/// It is spelled `Cache<Key, Value>.Bounded` where the keys and values are `Sendable`, as `Cache` asks of its
+/// own, and by this name where they are not.
+public struct __CacheBounded<Key: Hashable, Value> {
+    @usableFromInline
+    var entries: [Key: Value] = [:]
+
+    /// The keys in the order they were first inserted, oldest first.
+    @usableFromInline
+    var order: [Key] = []
+
+    /// How many entries the cache holds before a new key lets the oldest go.
+    public let capacity: Int
+
+    /// A cache that holds `capacity` entries. Traps unless `capacity` is positive.
+    @inlinable
+    public init(capacity: Int) {
+        precondition(capacity > 0, "Cache.Bounded capacity must be positive")
+        self.capacity = capacity
+    }
+}
 
 extension Cache {
-
-    public struct Bounded: Sendable {
-        @usableFromInline
-        let _storage: Lock<State>
-
-        @inlinable
-        public init(capacity: Int) {
-            precondition(capacity > 0, "Cache.Bounded capacity must be positive")
-            self._storage = Lock(State(capacity: capacity))
-        }
-    }
+    /// `__CacheBounded` of this cache's keys and values.
+    public typealias Bounded = __CacheBounded<Key, Value>
 }
 
-extension Cache.Bounded {
+extension __CacheBounded: Sendable where Key: Sendable, Value: Sendable {}
+
+extension __CacheBounded {
 
     @inlinable
-    public func insert(_ value: Value, forKey key: Key) {
-        _storage.withLock { state in
-            if state.entries.updateValue(value, forKey: key) != nil {
+    public mutating func insert(_ value: Value, forKey key: Key) {
+        if entries.updateValue(value, forKey: key) != nil {
 
-                return
-            }
-            state.order.append(key)
-            if state.entries.count > state.capacity {
-                let oldest = state.order.removeFirst()
-                state.entries.removeValue(forKey: oldest)
-            }
+            return
+        }
+        order.append(key)
+        if entries.count > capacity {
+            let oldest = order.removeFirst()
+            entries.removeValue(forKey: oldest)
         }
     }
 }
 
-extension Cache.Bounded {
+extension __CacheBounded {
 
     @inlinable
     public func getValue(forKey key: Key) -> Value? {
-        _storage.withLock { state in
-            state.entries[key]
-        }
+        entries[key]
     }
 
     @inlinable
-    public var count: Int {
-        _storage.withLock { state in
-            state.entries.count
-        }
-    }
+    public var count: Int { entries.count }
 
     @inlinable
-    public var isEmpty: Bool {
-        _storage.withLock { state in
-            state.entries.isEmpty
-        }
-    }
+    public var isEmpty: Bool { entries.isEmpty }
 }
 
-extension Cache.Bounded {
+extension __CacheBounded {
 
     @discardableResult
     @inlinable
-    public func removeValue(forKey key: Key) -> Value? {
-        _storage.withLock { state in
-            guard let value = state.entries.removeValue(forKey: key) else {
-                return nil
-            }
-            if let index = state.order.firstIndex(of: key) {
-                state.order.remove(at: index)
-            }
-            return value
+    public mutating func removeValue(forKey key: Key) -> Value? {
+        guard let value = entries.removeValue(forKey: key) else {
+            return nil
         }
+        if let index = order.firstIndex(of: key) {
+            order.remove(at: index)
+        }
+        return value
     }
 
     @inlinable
-    public func removeAll() {
-        _storage.withLock { state in
-            state.entries.removeAll()
-            state.order.removeAll()
-        }
+    public mutating func removeAll() {
+        entries.removeAll()
+        order.removeAll()
     }
 }
 
-extension Cache.Bounded {
+extension __CacheBounded {
 
     @inlinable
-    public func filter(_ isIncluded: (Key, Value) -> Bool) {
-        _storage.withLock { state in
-            var retained: [Key] = []
-            retained.reserveCapacity(state.order.count)
-            for key in state.order {
-                guard let value = state.entries[key] else { continue }
-                if isIncluded(key, value) {
-                    retained.append(key)
-                } else {
-                    state.entries.removeValue(forKey: key)
-                }
+    public mutating func filter(_ isIncluded: (Key, Value) -> Bool) {
+        var retained: [Key] = []
+        retained.reserveCapacity(order.count)
+        for key in order {
+            guard let value = entries[key] else { continue }
+            if isIncluded(key, value) {
+                retained.append(key)
+            } else {
+                entries.removeValue(forKey: key)
             }
-            state.order = retained
         }
+        order = retained
     }
 }
