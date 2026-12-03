@@ -42,14 +42,7 @@ let package = Package(
             branch: "main",
             traits: ["Generational", "Memory"]
         ),
-        .package(
-            url: "https://github.com/rule-codes/memory",
-            branch: "main"
-        ),
-        .package(
-            url: "https://github.com/rule-codes/memory-allocation",
-            branch: "main"
-        ),
+        .package(url: "https://github.com/rule-codes/memory", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/buffer",
             branch: "main"
@@ -91,10 +84,10 @@ let package = Package(
                     package: "standard-library-extensions"
                 ),
                 .product(name: "Buffer Linear Bounded Primitive", package: "buffer-linear"),
-                .product(name: "Memory Allocator Pool", package: "memory-allocation"),
-                .product(name: "Memory Pool", package: "memory-allocation"),
-                .product(name: "Memory Allocator", package: "memory-allocation"),
-                .product(name: "Memory Allocator Protocol", package: "memory-allocation"),
+                .product(name: "Memory Allocator Pool", package: "memory"),
+                .product(name: "Memory Pool", package: "memory"),
+                .product(name: "Memory Allocator", package: "memory"),
+                .product(name: "Memory Allocator Protocol", package: "memory"),
                 .product(name: "Ownership Shared Primitive", package: "ownership-shared"),
                 .product(name: "Hash Table Primitive", package: "hash-table"),
                 .product(name: "Store", package: "store"),
