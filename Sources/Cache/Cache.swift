@@ -3,8 +3,8 @@ public import Array_Primitive
 internal import Async
 public import Async_Waiter
 public import Buffer
-public import Buffer_Linear_Primitive
-public import Buffer_Ring_Primitive
+public import Buffer_Linear
+public import Buffer_Ring
 public import Lock
 public import Memory
 public import Memory_Allocator
