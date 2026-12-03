@@ -55,7 +55,7 @@ let package = Package(
             url: "https://github.com/rule-codes/standard-library-extensions",
             branch: "main"
         ),
-        .package(url: "https://github.com/rule-codes/hash-table", branch: "main"),
+        .package(url: "https://github.com/rule-codes/hash", branch: "main"),
         .package(url: "https://github.com/rule-codes/ownership-shared", branch: "main"),
         .package(url: "https://github.com/rule-codes/store", branch: "main"),
     ],
@@ -89,7 +89,7 @@ let package = Package(
                 .product(name: "Memory Allocator", package: "memory"),
                 .product(name: "Memory Allocator Protocol", package: "memory"),
                 .product(name: "Ownership Shared Primitive", package: "ownership-shared"),
-                .product(name: "Hash Table Primitive", package: "hash-table"),
+                .product(name: "Hash", package: "hash"),
                 .product(name: "Store", package: "store"),
             ]
         ),
@@ -101,7 +101,7 @@ let package = Package(
                 .product(name: "Async", package: "async"),
                 .product(name: "Effect", package: "effect"),
                 .product(name: "Lock", package: "lock"),
-                .product(name: "Hash Table Primitive", package: "hash-table"),
+                .product(name: "Hash", package: "hash"),
             ]
         ),
     ],

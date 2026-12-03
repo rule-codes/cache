@@ -1,5 +1,5 @@
 public import Cardinal
-public import Hash_Table_Primitive
+public import Hash
 
 /// What was made from inputs, found again by them: a key's value is made once and handed back to whoever asks with
 /// an equal key, until it is forgotten by use. A value may depend on more than its key; whoever asks then says which

@@ -1,6 +1,6 @@
 import Cache
 import Cardinal
-import Hash_Table_Primitive
+import Hash
 import Testing
 
 @Suite struct `Cache.Traces Tests` {
