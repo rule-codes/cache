@@ -1,5 +1,4 @@
 public import Array
-public import Array_Primitive
 internal import Async
 public import Async_Waiter
 public import Buffer
@@ -7,8 +6,6 @@ public import Buffer_Linear
 public import Buffer_Ring
 public import Lock
 public import Memory
-public import Memory_Allocator
-public import Memory_Allocator_Protocol
 public import Queue
 import Standard_Library_Extensions
 public import Storage

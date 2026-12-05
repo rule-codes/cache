@@ -35,7 +35,7 @@ let package = Package(
             traits: ["Generational", "Memory"]
         ),
         .package(url: "https://github.com/rule-codes/memory", branch: "main"),
-        .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear", "Ring", "Shared"]),
+        .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear", "Ring", "Sharing"]),
         .package(
             url: "https://github.com/rule-codes/queue",
             branch: "main"
@@ -54,7 +54,6 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Effect", package: "effect"),
                 .product(name: "Async Waiter", package: "async"),
-                .product(name: "Array Primitive", package: "array"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Lock", package: "lock"),
@@ -65,11 +64,7 @@ let package = Package(
                 .product(name: "Buffer", package: "buffer"),
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
-                .product(name: "Memory Allocator Pool", package: "memory"),
-                .product(name: "Memory Pool", package: "memory"),
-                .product(name: "Memory Allocator", package: "memory"),
-                .product(name: "Memory Allocator Protocol", package: "memory"),
-                .product(name: "Buffer Shared", package: "buffer"),
+                .product(name: "Buffer Sharing", package: "buffer"),
                 .product(name: "Hash", package: "hash"),
                 .product(name: "Store", package: "store"),
             ]

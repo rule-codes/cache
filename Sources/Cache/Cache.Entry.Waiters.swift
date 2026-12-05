@@ -1,7 +1,6 @@
 public import Async
 public import Async_Waiter
-import Memory
-public import Memory_Allocator_Protocol
+public import Memory
 public import Queue
 
 extension Cache.Entry {
