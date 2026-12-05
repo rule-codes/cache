@@ -26,7 +26,8 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/rule-codes/async",
-            branch: "main"
+            branch: "main",
+            traits: ["Waiter"]
         ),
         .package(url: "https://github.com/rule-codes/lock", branch: "main"),
         .package(
@@ -75,6 +76,7 @@ let package = Package(
                 .target(name: "Cache"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Async", package: "async"),
+                .product(name: "Async Promise", package: "async"),
                 .product(name: "Effect", package: "effect"),
                 .product(name: "Lock", package: "lock"),
                 .product(name: "Hash", package: "hash"),

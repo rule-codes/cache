@@ -160,7 +160,7 @@ extension Cache {
             var flagged = Async.Waiter.Queue.Drain<
                 Async.Waiter.Queue.Flagged<Entry.Waiters.Outcome, Void>
             >()
-            waiters.queue.reapFlagged(into: &flagged)
+            waiters.queue.reap(into: &flagged)
 
             while let flaggedEntry = flagged.dequeue() {
                 resumptions.append(
