@@ -58,7 +58,7 @@ import Testing
 
     @Test func `a key not asked for during a whole span is forgotten`() {
         var table = Cache<Int, Int>.Traces(capacity: 10)
-        (0..<400).forEach { key in _ = table.value(for: key) { key } }
+        for key in (0..<400) { _ = table.value(for: key) { key } }
         #expect(table.counted == .init(made: 400, forgotten: 380))
         #expect(table.found(Hash.Once(0)) == nil)
         #expect(table.found(Hash.Once(399)) != nil)

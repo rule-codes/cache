@@ -43,7 +43,7 @@ struct `Cache.Bounded Tests` {
     @Test
     func `count never exceeds capacity`() {
         var cache = Cache<Int, Int>.Bounded(capacity: 3)
-        (0..<10).forEach { i in
+        for i in (0..<10) {
             cache.insert(i, forKey: i)
             #expect(cache.count <= 3)
         }
@@ -220,14 +220,14 @@ struct `Cache.Bounded Tests` {
         actor Owner {
             var cache = Cache<Int, Int>.Bounded(capacity: 8)
             func insert(_ entries: [(key: Int, value: Int)]) {
-                entries.forEach { cache.insert($0.value, forKey: $0.key) }
+                for element in entries { cache.insert(element.value, forKey: element.key) }
             }
             var count: Int { cache.count }
         }
         let owner = Owner()
 
         await withTaskGroup(of: Void.self) { group in
-            (0..<16).forEach { worker in
+            for worker in (0..<16) {
                 group.addTask {
                     await owner.insert((0..<50).map { (key: worker * 1000 + $0, value: $0) })
                 }
