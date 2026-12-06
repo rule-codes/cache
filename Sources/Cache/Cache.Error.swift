@@ -27,8 +27,14 @@ extension Cache.Error: CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .computeFailed(let error):
-            "Cache.Error.computeFailed(\(error))"
+        #if hasFeature(Embedded)
+            // Embedded Swift cannot describe an existential error.
+            case .computeFailed:
+                "Cache.Error.computeFailed"
+        #else
+            case .computeFailed(let error):
+                "Cache.Error.computeFailed(\(error))"
+        #endif
 
         case .cancelled:
             "Cache.Error.cancelled"
