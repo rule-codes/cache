@@ -1,8 +1,0 @@
-description: "Cache<Key, Value> — a thread-safe compute-if-absent async cache; concurrent callers for the same key coalesce onto a single in-flight computation."
-topics:
-  - molecules
-  - cache
-homepage: "https://rule.codes"
-readme:
-  family: E
-class: atom
