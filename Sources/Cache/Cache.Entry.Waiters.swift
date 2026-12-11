@@ -5,7 +5,6 @@ public import Queue
 
 extension Cache.Entry {
 
-    /// The callers waiting for a value in the making. It stays inside the cache's lock.
     @usableFromInline
     final class Waiters {
         @usableFromInline

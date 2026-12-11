@@ -16,7 +16,6 @@ public struct Cache<Key: Hashable & Sendable, Value: Sendable>: Sendable {
     let _storage: Lock<State>
 
     #if DEBUG
-        /// Called after a waiter has queued, for tests.
         let waiterEnqueued: Lock<Enqueued>
 
         public init() {
@@ -75,8 +74,6 @@ extension Cache {
 
 extension Cache {
 
-    /// The value being computed for a key under a number, or nil where that computation ended before this caller
-    /// queued and left nothing to wait for.
     @usableFromInline
     func waitForValue(of key: Key, _ number: UInt64) async throws(Self.Error) -> Value? {
         let flag = Async.Waiter.Flag()

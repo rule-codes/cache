@@ -1,23 +1,14 @@
 public import Cardinal
 
-/// A cache that is a plain value and holds at most `capacity` entries, letting the oldest go first. It has no
-/// lock: whoever holds the value owns it (an actor, a task, or a `Lock` of the owner's own), and it is `Sendable`
-/// exactly when its keys and values are.
-///
-/// It is spelled `Cache<Key, Value>.Bounded` where the keys and values are `Sendable`, as `Cache` asks of its
-/// own, and by this name where they are not.
 public struct __CacheBounded<Key: Hashable, Value> {
     @usableFromInline
     var entries: [Key: Value] = [:]
 
-    /// The keys in the order they were first inserted, oldest first.
     @usableFromInline
     var order: [Key] = []
 
-    /// How many entries the cache holds before a new key lets the oldest go.
     public let capacity: Cardinal
 
-    /// A cache that holds `capacity` entries. Traps unless `capacity` is positive.
     @inlinable
     public init(capacity: Cardinal) {
         precondition(capacity > .zero, "Cache.Bounded capacity must be positive")
@@ -26,7 +17,6 @@ public struct __CacheBounded<Key: Hashable, Value> {
 }
 
 extension Cache {
-    /// `__CacheBounded` of this cache's keys and values.
     public typealias Bounded = __CacheBounded<Key, Value>
 }
 

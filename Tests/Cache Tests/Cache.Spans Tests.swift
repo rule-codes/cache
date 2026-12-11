@@ -14,9 +14,9 @@ import Testing
         var spans = Cache<Int, String>.Spans(capacity: 2)
         spans.keep("a", for: 1)
         spans.keep("b", for: 2)
-        spans.keep("c", for: 3)  // starts a span: 1 and 2 are the span before
+        spans.keep("c", for: 3)
         spans.keep("d", for: 4)
-        spans.keep("e", for: 5)  // starts a span: 1 and 2 are let go
+        spans.keep("e", for: 5)
         #expect(!spans.contains(1))
         #expect(!spans.contains(2))
         #expect(spans.value(for: 3) == "c")
@@ -36,9 +36,9 @@ import Testing
         var spans = Cache<Int, String>.Spans(capacity: 2)
         spans.keep("a", for: 1)
         spans.keep("b", for: 2)
-        spans.keep("c", for: 3)  // 1 and 2 are the span before
-        #expect(spans.value(for: 1) == "a")  // carried into this span, which is now full
-        spans.keep("d", for: 4)  // starts a span: 3 and 1 are the span before
+        spans.keep("c", for: 3)
+        #expect(spans.value(for: 1) == "a")
+        spans.keep("d", for: 4)
         #expect(spans.contains(1))
         #expect(!spans.contains(2))
     }
@@ -80,11 +80,11 @@ import Testing
     @Test func `a span holds its capacity in cost, and the span let go is given back`() {
         var spans = Cache<Int, String>.Spans(capacity: 10)
         #expect(spans.keep("a", for: 1, cost: 6).isEmpty)
-        #expect(spans.keep("b", for: 2, cost: 6).isEmpty)  // 12 held: the next new key starts a span
-        #expect(spans.keep("c", for: 3, cost: 1).isEmpty)  // 1 and 2 are the span before; nothing was before them
-        #expect(spans.value(for: 1) == "a")  // carried over with its cost: 7 held
-        #expect(spans.keep("d", for: 4, cost: 5).isEmpty)  // 12 held
-        #expect(spans.keep("e", for: 5) == [2: "b"])  // starts a span: 2, never read, is let go and given
+        #expect(spans.keep("b", for: 2, cost: 6).isEmpty)
+        #expect(spans.keep("c", for: 3, cost: 1).isEmpty)
+        #expect(spans.value(for: 1) == "a")
+        #expect(spans.keep("d", for: 4, cost: 5).isEmpty)
+        #expect(spans.keep("e", for: 5) == [2: "b"])
         #expect(!spans.contains(2))
         #expect(spans.contains(1))
     }
@@ -93,9 +93,9 @@ import Testing
         var third = Cache<Int, String>.Spans(capacity: 2)
         third.keep("a", for: 1)
         third.keep("x", for: 9)
-        third.keep("b", for: 2)  // starts a span: 1 and 9 are the span before
-        third.keep("A", for: 1)  // replaces 1 in this span; the span before still holds "a"
-        let released = third.keep("c", for: 3)  // starts a span: the span before is let go
+        third.keep("b", for: 2)
+        third.keep("A", for: 1)
+        let released = third.keep("c", for: 3)
         #expect(released == [1: "a", 9: "x"])
         #expect(third.value(for: 1) == "A")
     }

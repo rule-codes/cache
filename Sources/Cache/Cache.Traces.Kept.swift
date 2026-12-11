@@ -1,5 +1,4 @@
 extension __CacheTraces {
-    /// A value a key keeps, and its number: no other value this table kept has it.
     public struct Kept {
         public let value: Value
         public let number: Int

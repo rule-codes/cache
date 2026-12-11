@@ -4,7 +4,6 @@ extension Cache {
 
     public enum Error: Swift::Error, Sendable {
 
-        // WHY: callers that join one computation pass closures of different failure types, and share its failure.
         case computeFailed(any Swift::Error)
 
         case cancelled
@@ -13,9 +12,6 @@ extension Cache {
 
 extension Cache.Error {
 
-    /// The error a caller sees when a computation ends with `failure`:
-    /// `.cancelled` for a `CancellationError`, `.computeFailed` otherwise.
-    /// The computing caller and every waiter map through this one place.
     @usableFromInline
     init<Failure: Swift::Error>(failure: Failure) {
         self = failure is CancellationError ? .cancelled : .computeFailed(failure)

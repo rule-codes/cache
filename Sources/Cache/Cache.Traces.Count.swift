@@ -1,7 +1,6 @@
 public import Cardinal
 
 extension __CacheTraces {
-    /// How often a value was found, how often one was kept, and how many keys were forgotten.
     public struct Count: Sendable, Hashable {
         public var found: Cardinal
         public var made: Cardinal

@@ -1,6 +1,5 @@
 extension Cache {
 
-    /// What the lock protects. An entry's number is its own: a key removed and asked for again has another.
     @usableFromInline
     struct State {
         @usableFromInline
@@ -15,13 +14,11 @@ extension Cache {
 }
 
 extension Cache.State {
-    /// Enters a key whose value is being computed, and gives its number.
     @inlinable
     mutating func begin(_ key: Key) -> UInt64 {
         enter(.computing(Cache.Entry.Waiters()), for: key)
     }
 
-    /// Keeps a key's value, under a number of its own.
     @inlinable
     mutating func keep(_ value: Value, for key: Key) {
         _ = enter(.ready(value), for: key)
