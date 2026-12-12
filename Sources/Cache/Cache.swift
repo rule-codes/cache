@@ -147,7 +147,7 @@ extension Cache {
 
     @usableFromInline
     func pumpCancelledWaiters(of key: Key, _ number: UInt64) {
-        var resumptions = __Array<Buffer<Storage::Storage<Memory.Allocator<Memory.Heap>>.Contiguous<Async.Waiter.Resumption>>.Linear>(initialCapacity: 0)
+        var resumptions = Resumptions(initialCapacity: 0)
         _storage.withLock { state in
             guard let entry = state.entries[key], entry.number == number, case .computing(let waiters) = entry.state else {
 
@@ -189,7 +189,7 @@ extension Cache {
             result = .failure(Error(failure: error))
         }
 
-        var resumptions = __Array<Buffer<Storage::Storage<Memory.Allocator<Memory.Heap>>.Contiguous<Async.Waiter.Resumption>>.Linear>(initialCapacity: 0)
+        var resumptions = Resumptions(initialCapacity: 0)
         _storage.withLock { state in
             guard let entry = state.entries[key], entry.number == number, case .computing(let waiters) = entry.state else {
 
@@ -260,21 +260,19 @@ extension Cache {
 
     @inlinable
     public func keep(_ value: Value, for key: Key) {
-        var resumptions = __Array<Buffer<Storage::Storage<Memory.Allocator<Memory.Heap>>.Contiguous<Async.Waiter.Resumption>>.Linear>(initialCapacity: 0)
+        var resumptions: Resumptions?
         _storage.withLock { state in
 
             if let existingEntry = state.entries[key],
                 case .computing(let waiters) = existingEntry.state
             {
-                waiters.queue.drain { waiterEntry in
-                    resumptions.append(waiterEntry.resumption(with: .success(value)))
-                }
+                Self.collect(waiters, .success(value), into: &resumptions)
             }
 
             state.keep(value, for: key)
         }
 
-        resumptions.drain { $0.resume() }
+        resumptions?.drain { $0.resume() }
     }
 
     @discardableResult
@@ -313,7 +311,7 @@ extension Cache {
     @discardableResult
     @inlinable
     public func removeValue(for key: Key) -> Value? {
-        var resumptions = __Array<Buffer<Storage::Storage<Memory.Allocator<Memory.Heap>>.Contiguous<Async.Waiter.Resumption>>.Linear>(initialCapacity: 0)
+        var resumptions: Resumptions?
         let value = _storage.withLock { state -> Value? in
             guard let entry = state.entries.removeValue(forKey: key) else {
                 return nil
@@ -325,35 +323,49 @@ extension Cache {
 
             case .computing(let waiters):
 
-                waiters.queue.drain { waiterEntry in
-                    resumptions.append(waiterEntry.resumption(with: .failure(.cancelled)))
-                }
+                Self.collect(waiters, .failure(.cancelled), into: &resumptions)
                 return nil
             }
         }
 
-        resumptions.drain { $0.resume() }
+        resumptions?.drain { $0.resume() }
 
         return value
     }
 
     @inlinable
     public func removeAll() {
-        var resumptions = __Array<Buffer<Storage::Storage<Memory.Allocator<Memory.Heap>>.Contiguous<Async.Waiter.Resumption>>.Linear>(initialCapacity: 0)
+        var resumptions: Resumptions?
         _storage.withLock { state in
             for (_, entry) in state.entries {
                 if case .computing(let waiters) = entry.state {
-                    waiters.queue.drain { waiterEntry in
-                        resumptions.append(
-                            waiterEntry.resumption(with: .failure(.cancelled))
-                        )
-                    }
+                    Self.collect(waiters, .failure(.cancelled), into: &resumptions)
                 }
             }
 
             state.entries.removeAll()
         }
 
-        resumptions.drain { $0.resume() }
+        resumptions?.drain { $0.resume() }
+    }
+}
+
+extension Cache {
+
+    @usableFromInline
+    typealias Resumptions = __Array<Buffer<Storage::Storage<Memory.Allocator<Memory.Heap>>.Contiguous<Async.Waiter.Resumption>>.Linear>
+
+    @inlinable
+    static func collect(
+        _ waiters: Entry.Waiters,
+        _ outcome: Entry.Waiters.Outcome,
+        into resumptions: inout Resumptions?
+    ) {
+        if resumptions == nil {
+            resumptions = Resumptions(initialCapacity: 0)
+        }
+        waiters.queue.drain { waiterEntry in
+            resumptions?.append(waiterEntry.resumption(with: outcome))
+        }
     }
 }
