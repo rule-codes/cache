@@ -77,16 +77,14 @@ extension __CacheBounded {
 
     @inlinable
     public mutating func filter(_ isIncluded: (Key, Value) -> Bool) {
-        var retained: [Key] = []
-        retained.reserveCapacity(order.count)
-        for key in order {
-            guard let value = entries[key] else { continue }
-            if isIncluded(key, value) {
-                retained.append(key)
-            } else {
-                entries.removeValue(forKey: key)
-            }
+        var entries = self.entries
+        self.entries = [:]
+        order.removeAll { key in
+            guard let value = entries[key] else { return true }
+            if isIncluded(key, value) { return false }
+            entries.removeValue(forKey: key)
+            return true
         }
-        order = retained
+        self.entries = entries
     }
 }
