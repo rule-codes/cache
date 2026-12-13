@@ -1,6 +1,6 @@
 import Async
 import Async_Promise
-import Lock
+import Synchronization
 import Testing
 
 @testable import Cache

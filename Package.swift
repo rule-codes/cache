@@ -29,7 +29,6 @@ let package = Package(
             branch: "main",
             traits: ["Waiter"]
         ),
-        .package(url: "https://github.com/rule-codes/lock", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/storage",
             branch: "main",
@@ -57,7 +56,6 @@ let package = Package(
                 .product(name: "Async Waiter", package: "async"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Async", package: "async"),
-                .product(name: "Lock", package: "lock"),
                 .product(name: "Buffer Ring", package: "buffer"),
                 .product(name: "Buffer Linear", package: "buffer"),
                 .product(name: "Storage", package: "storage"),
@@ -78,7 +76,6 @@ let package = Package(
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Promise", package: "async"),
                 .product(name: "Effect", package: "effect"),
-                .product(name: "Lock", package: "lock"),
                 .product(name: "Hash", package: "hash"),
             ]
         ),

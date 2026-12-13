@@ -4,27 +4,33 @@ public import Async_Waiter
 public import Buffer
 public import Buffer_Linear
 public import Buffer_Ring
-public import Lock
 public import Memory
 public import Queue
 import Standard_Library_Extensions
 public import Storage
+public import Synchronization
 import _Concurrency
 
-public struct Cache<Key: Hashable & Sendable, Value: Sendable>: Sendable {
+public final class Cache<Key: Hashable & Sendable, Value: Sendable>: Sendable {
+    // swift-linter:disable:next lock without reason
+    // REASON: every task that asks for a key reads and writes the entries from synchronous code, often while the
+    // task is being cancelled; the lock is held only for a dictionary step and never across an await.
     @usableFromInline
-    let _storage: Lock<State>
+    let _storage: Mutex<State>
 
     #if DEBUG
-        let waiterEnqueued: Lock<Enqueued>
+        // swift-linter:disable:next lock without reason
+        // REASON: a test sets the hook from its own task while the cache calls it from the waiting task, in
+        // synchronous code; the lock is held only to read or write the closure.
+        let waiterEnqueued: Mutex<Enqueued>
 
         public init() {
-            self._storage = Lock(State())
-            self.waiterEnqueued = Lock(Enqueued())
+            self._storage = Mutex(State())
+            self.waiterEnqueued = Mutex(Enqueued())
         }
     #else
         public init() {
-            self._storage = Lock(State())
+            self._storage = Mutex(State())
         }
     #endif
 }
@@ -40,7 +46,7 @@ extension Cache {
         for key: Key,
 
         compute: @Sendable () async throws(Failure) -> Value
-    ) async throws(Self.Error) -> Value {
+    ) async throws(Cache.Error) -> Value {
 
         let action = _storage.withLock { state -> Action in
             guard let entry = state.entries[key] else {
@@ -75,7 +81,7 @@ extension Cache {
 extension Cache {
 
     @usableFromInline
-    func waitForValue(of key: Key, _ number: UInt64) async throws(Self.Error) -> Value? {
+    func waitForValue(of key: Key, _ number: UInt64) async throws(Cache.Error) -> Value? {
         let flag = Async.Waiter.Flag()
 
         let outcome = await withTaskCancellationHandler {
@@ -178,7 +184,7 @@ extension Cache {
         _ number: UInt64,
 
         compute: @Sendable () async throws(Failure) -> Value
-    ) async throws(Self.Error) -> Value {
+    ) async throws(Cache.Error) -> Value {
 
         let result: Entry.Waiters.Outcome
 
