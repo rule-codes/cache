@@ -12,15 +12,13 @@ public import Synchronization
 import _Concurrency
 
 public final class Cache<Key: Hashable & Sendable, Value: Sendable>: Sendable {
-    // swift-linter:disable:next lock without reason
-    // REASON: every task that asks for a key reads and writes the entries from synchronous code, often while the
+    // SAFETY: every task that asks for a key reads and writes the entries from synchronous code, often while the
     // task is being cancelled; the lock is held only for a dictionary step and never across an await.
     @usableFromInline
     let _storage: Mutex<State>
 
     #if DEBUG
-        // swift-linter:disable:next lock without reason
-        // REASON: a test sets the hook from its own task while the cache calls it from the waiting task, in
+        // SAFETY: a test sets the hook from its own task while the cache calls it from the waiting task, in
         // synchronous code; the lock is held only to read or write the closure.
         let waiterEnqueued: Mutex<Enqueued>
 
