@@ -177,7 +177,7 @@ struct `Cache.Bounded Tests` {
         #expect(cache.value(forKey: "b") == 2)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `zero capacity traps`() async {
         await #expect(processExitsWith: .failure) {
             _ = Cache<String, Int>.Bounded(capacity: 0)
@@ -215,7 +215,7 @@ struct `Cache.Bounded Tests` {
         #expect(cache.value(forKey: Box(2))?.number == 20)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `an actor owns one and tasks share it through the actor`() async {
         actor Owner {
             var cache = Cache<Int, Int>.Bounded(capacity: 8)

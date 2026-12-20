@@ -80,7 +80,7 @@ struct `Cache Tests` {
     }
 
     #if DEBUG
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `two expired readers preserve and join a replacement computation`() async throws {
             let cache = Cache<String, Int>()
             let producerStarted = Async.Gate()
@@ -120,7 +120,7 @@ struct `Cache Tests` {
 
     #if DEBUG
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `cancelling a waiter while compute is stuck resumes it promptly`() async throws {
             let cache = Cache<String, Int>()
             let producerStarted = Async.Gate()
@@ -191,7 +191,7 @@ struct `Cache Tests` {
     #endif
 
     #if DEBUG
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `cancelling the computing caller makes it and its waiters throw cancelled`() async throws {
             let cache = Cache<String, Int>()
             let producerStarted = Async.Gate()
@@ -247,7 +247,7 @@ struct `Cache Tests` {
         }
     #endif
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `a failed computation does not poison the next request`() async throws {
         struct Fault: Swift::Error, Equatable {
             let code: Int
