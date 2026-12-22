@@ -45,7 +45,6 @@ let package = Package(
             branch: "main"
         ),
         .package(url: "https://github.com/rule-codes/hash", branch: "main"),
-        .package(url: "https://github.com/rule-codes/store", branch: "main"),
     ],
     targets: [
         .target(
@@ -63,9 +62,7 @@ let package = Package(
                 .product(name: "Buffer", package: "buffer"),
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
-                .product(name: "Buffer Sharing", package: "buffer"),
                 .product(name: "Hash", package: "hash"),
-                .product(name: "Store", package: "store"),
             ]
         ),
         .testTarget(
@@ -75,7 +72,6 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Promise", package: "async"),
-                .product(name: "Effect", package: "effect"),
                 .product(name: "Hash", package: "hash"),
             ]
         ),
