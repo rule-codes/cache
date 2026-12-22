@@ -17,21 +17,3 @@ extension Cache.Error {
         self = failure is CancellationError ? .cancelled : .computeFailed(failure)
     }
 }
-
-extension Cache.Error: CustomStringConvertible {
-
-    public var description: String {
-        switch self {
-        #if hasFeature(Embedded)
-            case .computeFailed:
-                "Cache.Error.computeFailed"
-        #else
-            case .computeFailed(let error):
-                "Cache.Error.computeFailed(\(error))"
-        #endif
-
-        case .cancelled:
-            "Cache.Error.cancelled"
-        }
-    }
-}

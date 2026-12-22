@@ -17,7 +17,7 @@ public struct __CacheSpans<Key: Hashable, Value> {
 
     @inlinable
     public init(capacity: Cardinal) {
-        precondition(capacity > .zero, "Cache.Spans capacity must be positive")
+        precondition(capacity > .zero)
         self.capacity = capacity
     }
 }

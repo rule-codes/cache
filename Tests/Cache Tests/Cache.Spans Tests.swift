@@ -51,6 +51,33 @@ import Testing
         #expect(spans.count == 1)
     }
 
+    @Test func `removing every entry leaves the spans equal to new ones`() {
+        var spans = Cache<Int, String>.Spans(capacity: 2)
+        spans.keep("a", for: 1)
+        spans.keep("b", for: 2)
+        spans.keep("c", for: 3)
+        spans.keep("d", for: 2)
+        spans.removeAll()
+        #expect(spans.count == 0)
+        #expect(spans.value(for: 1) == nil)
+        #expect(spans == Cache<Int, String>.Spans(capacity: 2))
+    }
+
+    @Test func `spans are equal when both spans hold the same values at the same cost`() {
+        func spans(_ value: String, cost: Cardinal, turned: Bool) -> Cache<Int, String>.Spans {
+            var spans = Cache<Int, String>.Spans(capacity: 8)
+            spans.keep(value, for: 1, cost: cost)
+            if turned { spans.turn() }
+            return spans
+        }
+        #expect(spans("a", cost: 2, turned: false) == spans("a", cost: 2, turned: false))
+        #expect(spans("a", cost: 2, turned: true) == spans("a", cost: 2, turned: true))
+        #expect(spans("a", cost: 2, turned: false) != spans("b", cost: 2, turned: false))
+        #expect(spans("a", cost: 2, turned: false) != spans("a", cost: 3, turned: false))
+        #expect(spans("a", cost: 2, turned: true) != spans("a", cost: 3, turned: true))
+        #expect(spans("a", cost: 2, turned: false) != spans("a", cost: 2, turned: true))
+    }
+
     @Test func `make runs only when no span holds the key`() {
         var spans = Cache<Int, Int>.Spans(capacity: 4)
         var made = 0

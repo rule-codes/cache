@@ -11,7 +11,7 @@ public struct __CacheVersioned<Key: Hashable, Value, Version: Comparable> {
 
     @inlinable
     public init(capacity: Cardinal) {
-        precondition(capacity > .zero, "Cache.Versioned capacity must be positive")
+        precondition(capacity > .zero)
         self.capacity = capacity
     }
 }

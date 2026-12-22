@@ -11,7 +11,7 @@ public struct __CacheBounded<Key: Hashable, Value> {
 
     @inlinable
     public init(capacity: Cardinal) {
-        precondition(capacity > .zero, "Cache.Bounded capacity must be positive")
+        precondition(capacity > .zero)
         self.capacity = capacity
     }
 }

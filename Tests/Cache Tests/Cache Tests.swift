@@ -42,7 +42,114 @@ struct `Cache Tests` {
                 return true
             }
         }
+
+        private static func waiter(
+            in cache: Cache<String, Int>,
+            for key: String
+        ) async -> Task<Result<Int?, Cache<String, Int>.Error>, Never> {
+            let enqueued = Async.Gate()
+            cache.waiterEnqueued.withLock { $0.call = { _ = enqueued.open() } }
+            let number = cache._storage.withLock { $0.begin(key) }
+            let task = Task { await Self.wait(in: cache, for: key, number) }
+            await enqueued.wait()
+            return task
+        }
     #endif
+
+    private static func wait(
+        in cache: Cache<String, Int>,
+        for key: String,
+        _ number: UInt64
+    ) async -> Result<Int?, Cache<String, Int>.Error> {
+        do throws(Cache<String, Int>.Error) {
+            return .success(try await cache.waitForValue(of: key, number))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    #if DEBUG
+        @Test(.timeLimit(.minutes(1)))
+        func `keeping a value resumes the waiters of a computation with it`() async throws {
+            let cache = Cache<String, Int>()
+            let waiter = await Self.waiter(in: cache, for: "record")
+            #expect(cache.count == 1)
+            #expect(!cache.contains(key: "record"))
+
+            cache.keep(42, for: "record")
+
+            #expect(try await waiter.value.get() == 42)
+            #expect(cache.count == 1)
+            #expect(cache.contains(key: "record"))
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `removing a key that is computed cancels its waiters`() async {
+            let cache = Cache<String, Int>()
+            let waiter = await Self.waiter(in: cache, for: "record")
+
+            #expect(cache.removeValue(for: "record") == nil)
+
+            guard case .failure(.cancelled) = await waiter.value else {
+                Issue.record("expected the waiter to be cancelled")
+                return
+            }
+            #expect(cache.isEmpty)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `removing every entry cancels the waiters and forgets the ready values`() async {
+            let cache = Cache<String, Int>()
+            cache.keep(1, for: "ready")
+            let waiter = await Self.waiter(in: cache, for: "record")
+
+            cache.removeAll()
+
+            guard case .failure(.cancelled) = await waiter.value else {
+                Issue.record("expected the waiter to be cancelled")
+                return
+            }
+            #expect(cache.isEmpty)
+        }
+    #endif
+
+    @Test
+    func `removing a key gives back its ready value once`() {
+        let cache = Cache<String, Int>()
+        cache.keep(42, for: "answer")
+        #expect(cache.removeValue(for: "answer") == 42)
+        #expect(cache.removeValue(for: "answer") == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a waiter that comes after its computation left asks again`() async throws {
+        let cache = Cache<String, Int>()
+        let number = cache._storage.withLock { $0.begin("record") }
+        cache.removeAll()
+        #expect(try await Self.wait(in: cache, for: "record", number).get() == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a waiter that comes after its computation finished gets the value`() async throws {
+        let cache = Cache<String, Int>()
+        cache.keep(42, for: "record")
+        let number = try #require(cache._storage.withLock { $0.entries["record"]?.number })
+        #expect(try await Self.wait(in: cache, for: "record", number).get() == 42)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a waiter that is cancelled before it is queued throws cancelled`() async {
+        let cache = Cache<String, Int>()
+        let number = cache._storage.withLock { $0.begin("record") }
+        let task = Task {
+            unsafe withUnsafeCurrentTask { unsafe $0?.cancel() }
+            return await Self.wait(in: cache, for: "record", number)
+        }
+        guard case .failure(.cancelled) = await task.value else {
+            Issue.record("expected the waiter to be cancelled")
+            return
+        }
+    }
 
     @Test
     func `false conditional removal preserves a ready value`() {

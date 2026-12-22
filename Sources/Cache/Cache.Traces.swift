@@ -15,7 +15,7 @@ public struct __CacheTraces<Key: Hashable, Value> {
 
     @inlinable
     public init(capacity: Cardinal, variants: Cardinal = .one) {
-        precondition(variants > .zero, "Cache.Traces variants must be positive")
+        precondition(variants > .zero)
         self.variants = variants
         self.spans = __CacheSpans(capacity: capacity)
     }
