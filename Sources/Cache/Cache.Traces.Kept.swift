@@ -12,3 +12,6 @@ extension __CacheTraces {
 }
 
 extension __CacheTraces.Kept: Sendable where Key: Sendable, Value: Sendable {}
+
+extension __CacheTraces.Kept: Swift.Equatable where Key: Swift.Equatable, Value: Swift.Equatable {}
+extension __CacheTraces.Kept: Swift.Hashable where Key: Swift.Hashable, Value: Swift.Hashable {}
