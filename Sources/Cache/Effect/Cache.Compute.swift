@@ -24,4 +24,8 @@
 
         public var arguments: Key { key }
     }
+
+    extension Cache.Compute: Swift.Sendable {}
+    extension Cache.Compute: Swift.Equatable {}
+    extension Cache.Compute: Swift.Hashable {}
 #endif

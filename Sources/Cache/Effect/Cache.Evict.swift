@@ -32,4 +32,7 @@
             (key, value, reason)
         }
     }
+
+    extension Cache.Evict: Swift.Equatable where Value: Swift.Equatable {}
+    extension Cache.Evict: Swift.Hashable where Value: Swift.Hashable {}
 #endif
