@@ -45,6 +45,7 @@ let package = Package(
             branch: "main"
         ),
         .package(url: "https://github.com/rule-codes/hash", branch: "main"),
+        .package(url: "https://github.com/rule-codes/link", branch: "main"),
     ],
     targets: [
         .target(
@@ -63,6 +64,7 @@ let package = Package(
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
                 .product(name: "Hash", package: "hash"),
+                .product(name: "Link", package: "link"),
             ]
         ),
         .testTarget(

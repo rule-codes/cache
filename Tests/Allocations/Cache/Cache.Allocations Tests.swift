@@ -23,6 +23,29 @@
         }
 
         @Test
+        func `Cache.Recent makes no allocation on stored keys`() {
+            var recent = Cache<Int, Int>.Recent(limit: .init(count: 8, cost: 64))
+            for key in 0..<9 { recent.insert(key, forKey: key, cost: 1) }
+            let same = recent
+            _ = recent.value(forKey: 1)
+            Self.record("__CacheRecent.insert(_:forKey:cost:)", expected: 0) { recent.insert(1, forKey: 9, cost: 1) }
+            Self.record("__CacheRecent.value(forKey:)", expected: 0) { Benchmark.consume(recent.value(forKey: 5)) }
+            Self.record("__CacheRecent.contains(_:)", expected: 0) { Benchmark.consume(recent.contains(5)) }
+            Self.record("__CacheRecent.count", expected: 0) { Benchmark.consume(recent.count) }
+            Self.record("__CacheRecent.isEmpty", expected: 0) { Benchmark.consume(recent.isEmpty) }
+            Self.record("__CacheRecent.cost", expected: 0) { Benchmark.consume(recent.cost) }
+            Self.record("__CacheRecent.==(_:_:)", expected: 0) { Benchmark.consume(recent == same) }
+            Self.record("__CacheRecent.makeIterator()", expected: 0) {
+                for entry in recent { Benchmark.consume(entry.value) }
+            }
+            Self.record("__CacheRecent.removeValue(forKey:)", expected: 0) {
+                Benchmark.consume(recent.removeValue(forKey: 5))
+            }
+            Self.record("__CacheRecent.limit", expected: 0) { recent.limit.count = 2 }
+            Self.record("__CacheRecent.removeAll()", expected: 0) { recent.removeAll() }
+        }
+
+        @Test
         func `Cache.Spans makes no allocation on stored keys`() {
             var spans = Cache<Int, Int>.Spans(capacity: Cardinal(UInt(8)))
             spans.keep(1, for: 1)
