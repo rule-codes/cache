@@ -43,6 +43,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `Cache.Evict.Failure` (typealias)
 - `Cache.Evict.Reason` (enum)
 - `Cache.Evict.Value` (typealias)
+- `Cache.Recent` (typealias)
 - `Cache.Spans` (typealias)
 - `Cache.Traces` (typealias)
 - `Cache.Versioned` (typealias)
