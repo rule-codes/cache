@@ -208,6 +208,18 @@ import Testing
         #expect(recent.count == 2)
     }
 
+    @Test func `keys gives each key held once, renews none and stays as it was taken`() {
+        var recent = Cache<Int, Int>.Recent(limit: .init(count: 3))
+        #expect(recent.keys.isEmpty)
+        for key in 0..<5 { recent.insert(key, forKey: key) }
+        let keys = recent.keys
+        #expect(keys.sorted() == [2, 3, 4])
+        #expect(Self.keys(recent) == [2, 3, 4])
+        recent.removeAll()
+        #expect(keys.count == 3)
+        #expect(recent.keys.isEmpty)
+    }
+
     @Test func `equality sees the limit, the values and their costs`() {
         func recent(_ value: Int, cost: Cache<Int, Int>.Recent.Cost, count: Cardinal? = nil) -> Cache<Int, Int>.Recent {
             var recent = Cache<Int, Int>.Recent(limit: .init(count: count))

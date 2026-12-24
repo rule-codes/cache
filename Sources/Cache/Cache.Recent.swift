@@ -54,6 +54,9 @@ extension __CacheRecent {
 
     @inlinable
     public func contains(_ key: Key) -> Bool { places[key] != nil }
+
+    @inlinable
+    public var keys: some Swift.Collection<Key> { places.keys }
 }
 
 extension __CacheRecent {
