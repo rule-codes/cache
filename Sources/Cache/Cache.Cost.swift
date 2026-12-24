@@ -35,3 +35,10 @@ extension __CacheCost: ExpressibleByIntegerLiteral {
         self.init(value)
     }
 }
+
+extension Int {
+    @inlinable
+    public init(_ cost: __CacheCost) {
+        self = cost.rawValue
+    }
+}

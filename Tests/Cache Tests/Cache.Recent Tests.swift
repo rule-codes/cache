@@ -94,7 +94,7 @@ import Testing
             #expect(recent.map(\.value) == model.entries.map(\.value))
             #expect(recent.count == model.entries.count)
             #expect(recent.isEmpty == model.entries.isEmpty)
-            #expect(recent.cost.rawValue == model.cost)
+            #expect(Int(recent.cost) == model.cost)
         }
     }
 
