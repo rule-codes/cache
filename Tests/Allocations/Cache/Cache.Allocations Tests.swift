@@ -34,6 +34,7 @@
             Self.record("__CacheRecent.count", expected: 0) { Benchmark.consume(recent.count) }
             Self.record("__CacheRecent.isEmpty", expected: 0) { Benchmark.consume(recent.isEmpty) }
             Self.record("__CacheRecent.cost", expected: 0) { Benchmark.consume(recent.cost) }
+            Self.record("__CacheRecent.keys", expected: 0) { Benchmark.consume(recent.keys.count) }
             Self.record("__CacheRecent.==(_:_:)", expected: 0) { Benchmark.consume(recent == same) }
             Self.record("__CacheRecent.makeIterator()", expected: 0) {
                 for entry in recent { Benchmark.consume(entry.value) }
