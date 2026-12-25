@@ -220,6 +220,11 @@ import Testing
         #expect(recent.keys.isEmpty)
     }
 
+    @Test func `costs order by their amount`() {
+        let costs: [Cache<Int, Int>.Recent.Cost] = [3, -1, 2]
+        #expect(costs.sorted() == [-1, 2, 3])
+    }
+
     @Test func `equality sees the limit, the values and their costs`() {
         func recent(_ value: Int, cost: Cache<Int, Int>.Recent.Cost, count: Cardinal? = nil) -> Cache<Int, Int>.Recent {
             var recent = Cache<Int, Int>.Recent(limit: .init(count: count))

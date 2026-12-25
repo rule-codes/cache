@@ -151,7 +151,6 @@ extension __CacheRecent {
         Link<2>.append(
             place,
             header: &header,
-            getLink: { nodes[Int(bitPattern: $0)].links[$1] },
             setLink: { nodes[Int(bitPattern: $0)].links[$1] = $2 }
         )
         return header
