@@ -66,7 +66,7 @@ import Testing
             switch Int.random(in: 0..<20, using: &random) {
             case 0..<9:
                 let cost = Int.random(in: -3...9, using: &random)
-                recent.insert(step, forKey: key, cost: .init(cost))
+                recent.insert(step, forKey: key, cost: .init(clamping: cost))
                 model.insert(step, key, cost)
 
             case 9..<14:
@@ -81,7 +81,7 @@ import Testing
             case 18:
                 let count = Bool.random(using: &random) ? Cardinal(UInt.random(in: 0...16, using: &random)) : nil
                 let cost = Bool.random(using: &random) ? Int.random(in: 0...60, using: &random) : nil
-                model.limit = .init(count: count, cost: cost.map { .init($0) })
+                model.limit = .init(count: count, cost: cost.map { .init(clamping: $0) })
                 recent.limit = model.limit
                 model.settle()
 
@@ -162,10 +162,10 @@ import Testing
 
     @Test func `costs beyond the largest number do not trap`() {
         var recent = Cache<Int, Int>.Recent()
-        recent.insert(1, forKey: 1, cost: .init(Int.max))
-        recent.insert(2, forKey: 2, cost: .init(Int.max))
-        #expect(recent.cost == .init(Int.max))
-        recent.limit.cost = .init(Int.max)
+        recent.insert(1, forKey: 1, cost: .init(clamping: Int.max))
+        recent.insert(2, forKey: 2, cost: .init(clamping: Int.max))
+        #expect(recent.cost == .init(clamping: Int.max))
+        recent.limit.cost = .init(clamping: Int.max)
         #expect(Self.keys(recent) == [2])
     }
 
@@ -236,5 +236,40 @@ import Testing
         #expect(recent(1, cost: 2) != recent(1, cost: 3))
         #expect(recent(1, cost: 2) != recent(1, cost: 2, count: 4))
         #expect(recent(1, cost: 2) != Cache<Int, Int>.Recent())
+    }
+
+    @Test func `a cost limit below zero holds nothing`() {
+        var recent = Cache<Int, Int>.Recent(limit: .init(cost: -1))
+        recent.insert(1, forKey: 1)
+        #expect(recent.isEmpty)
+        recent.insert(2, forKey: 2, cost: -5)
+        #expect(Self.keys(recent) == [2])
+    }
+
+    @Test func `a key that does not equal itself is put out like any other`() {
+        var recent = Cache<Double, Int>.Recent(limit: .init(count: 1))
+        recent.insert(1, forKey: .nan)
+        recent.insert(2, forKey: .nan)
+        #expect(recent.count == 1)
+        #expect(recent.map(\.value) == [2])
+        recent.insert(3, forKey: 1)
+        #expect(recent.count == 1)
+        #expect(recent.value(forKey: 1) == 3)
+    }
+
+    @Test func `the lowest and the highest costs add up exactly`() {
+        var recent = Cache<Int, Int>.Recent()
+        for key in 0..<3 { recent.insert(key, forKey: key, cost: .init(clamping: Int.min)) }
+        #expect(recent.cost == .init(clamping: Int.min))
+        for key in 3..<6 { recent.insert(key, forKey: key, cost: .init(clamping: Int.max)) }
+        #expect(recent.cost == -3)
+        recent.insert(0, forKey: 0, cost: 0)
+        #expect(recent.cost == .init(clamping: Int.max - 2))
+    }
+
+    @Test func `a cost beyond the largest or the lowest number stops there`() {
+        #expect(Cache<Int, Int>.Recent.Cost(clamping: UInt.max) == .init(clamping: Int.max))
+        #expect(Cache<Int, Int>.Recent.Cost(clamping: Int128.min).rawValue == .min)
+        #expect(Cache<Int, Int>.Recent.Cost(clamping: 7) == 7)
     }
 }

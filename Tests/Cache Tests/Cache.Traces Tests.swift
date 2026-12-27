@@ -63,4 +63,19 @@ import Testing
         #expect(table.found(Hash.Once(0)) == nil)
         #expect(table.found(Hash.Once(399)) != nil)
     }
+
+    @Test func `with zero variants a value is given back and not kept`() {
+        var table = Cache<Int, Int>.Traces(capacity: 64, variants: 0)
+        #expect(table.value(for: 1) { 10 }.value == 10)
+        #expect(table.value(for: 1) { 20 }.value == 20)
+        #expect(table.counted == .init(made: 2))
+    }
+
+    @Test func `with a capacity of zero every new key starts a span`() {
+        var table = Cache<Int, Int>.Traces(capacity: 0)
+        for key in 0..<4 { _ = table.value(for: key) { key } }
+        #expect(table.counted == .init(made: 4, forgotten: 2))
+        #expect(table.found(Hash.Once(2))?.value == 2)
+        #expect(table.found(Hash.Once(3))?.value == 3)
+    }
 }

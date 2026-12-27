@@ -1,5 +1,7 @@
 import Async
 import Async_Promise
+import Async_Waiter
+import Queue
 import Synchronization
 import Testing
 
@@ -49,8 +51,8 @@ struct `Cache Tests` {
         ) async -> Task<Result<Int?, Cache<String, Int>.Error>, Never> {
             let enqueued = Async.Gate()
             cache.waiterEnqueued.withLock { $0.call = { _ = enqueued.open() } }
-            let number = cache._storage.withLock { $0.begin(key) }
-            let task = Task { await Self.wait(in: cache, for: key, number) }
+            _ = cache._storage.withLock { $0.begin(key) }
+            let task = Task { await Self.wait(in: cache, for: key) }
             await enqueued.wait()
             return task
         }
@@ -58,13 +60,12 @@ struct `Cache Tests` {
 
     private static func wait(
         in cache: Cache<String, Int>,
-        for key: String,
-        _ number: UInt64
+        for key: String
     ) async -> Result<Int?, Cache<String, Int>.Error> {
-        do throws(Cache<String, Int>.Error) {
-            return .success(try await cache.waitForValue(of: key, number))
-        } catch {
-            return .failure(error)
+        switch await cache.join(key) {
+        case .returnValue(let value): .success(value)
+        case .fail(let error): .failure(error)
+        case .join, .compute: .success(nil)
         }
     }
 
@@ -122,28 +123,27 @@ struct `Cache Tests` {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `a waiter that comes after its computation left asks again`() async throws {
+    func `a waiter that comes after its computation left computes itself`() async throws {
         let cache = Cache<String, Int>()
-        let number = cache._storage.withLock { $0.begin("record") }
+        _ = cache._storage.withLock { $0.begin("record") }
         cache.removeAll()
-        #expect(try await Self.wait(in: cache, for: "record", number).get() == nil)
+        #expect(try await Self.wait(in: cache, for: "record").get() == nil)
     }
 
     @Test(.timeLimit(.minutes(1)))
     func `a waiter that comes after its computation finished gets the value`() async throws {
         let cache = Cache<String, Int>()
         cache.keep(42, for: "record")
-        let number = try #require(cache._storage.withLock { $0.entries["record"]?.number })
-        #expect(try await Self.wait(in: cache, for: "record", number).get() == 42)
+        #expect(try await Self.wait(in: cache, for: "record").get() == 42)
     }
 
     @Test(.timeLimit(.minutes(1)))
     func `a waiter that is cancelled before it is queued throws cancelled`() async {
         let cache = Cache<String, Int>()
-        let number = cache._storage.withLock { $0.begin("record") }
+        _ = cache._storage.withLock { $0.begin("record") }
         let task = Task {
             unsafe withUnsafeCurrentTask { unsafe $0?.cancel() }
-            return await Self.wait(in: cache, for: "record", number)
+            return await Self.wait(in: cache, for: "record")
         }
         guard case .failure(.cancelled) = await task.value else {
             Issue.record("expected the waiter to be cancelled")
@@ -379,5 +379,76 @@ struct `Cache Tests` {
         #expect(recovered == 42)
 
         #expect(cache.cached(for: "flaky") == 42)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a ready value is given without computing again`() async throws {
+        let cache = Cache<String, Int>()
+        #expect(try await cache.value(for: "answer") { 42 } == 42)
+        #expect(try await cache.value(for: "answer") { -1 } == 42)
+    }
+
+    @Test
+    func `a conditional removal leaves a value that came while its predicate ran`() {
+        let cache = Cache<String, Int>()
+        cache.keep(1, for: "record")
+
+        let removed = cache.removeValue(for: "record") { _ in
+            cache.keep(2, for: "record")
+            return true
+        }
+
+        #expect(removed == nil)
+        #expect(cache.cached(for: "record") == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a computation that was overtaken gives its value and keeps the newer one`() async throws {
+        let cache = Cache<String, Int>()
+        let value = try await cache.value(for: "record") {
+            cache.keep(2, for: "record")
+            return 1
+        }
+        #expect(value == 1)
+        #expect(cache.cached(for: "record") == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a cancelled waiter whose computation left computes itself`() async throws {
+        let cache = Cache<String, Int>()
+        _ = cache._storage.withLock { $0.begin("record") }
+        cache.removeAll()
+        let task = Task {
+            unsafe withUnsafeCurrentTask { unsafe $0?.cancel() }
+            return await Self.wait(in: cache, for: "record")
+        }
+        #expect(try await task.value.get() == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a waiter flagged as cancelled gets cancelled and not the computed value`() async throws {
+        let cache = Cache<String, Int>()
+        let outcomes = Mutex<[Result<Int, Cache<String, Int>.Error>]>([])
+        let value = try await cache.value(for: "record") {
+            cache._storage.withLock { state in
+                guard case .computing(let waiters) = state.entries["record"]?.state else { return }
+                for cancelled in [true, false] {
+                    let flag = Async.Waiter.Flag()
+                    if cancelled { flag.cancel() }
+                    let continuation = Async.Continuation<Result<Int, Cache<String, Int>.Error>> { outcome in
+                        outcomes.withLock { $0.append(outcome) }
+                    }
+                    waiters.queue.enqueue(Async.Waiter.Entry(continuation: continuation, flag: flag))
+                }
+            }
+            return 42
+        }
+        #expect(value == 42)
+        let received = outcomes.withLock { $0 }
+        #expect(received.count == 2)
+        guard case .failure(.cancelled) = received.first, case .success(42) = received.last else {
+            Issue.record("expected cancelled and then the value, got \(received)")
+            return
+        }
     }
 }

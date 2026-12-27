@@ -44,10 +44,10 @@ extension __CacheRecent {
     }
 
     @inlinable
-    public var count: Int { places.count }
+    public var count: Int { Int(bitPattern: used.count) }
 
     @inlinable
-    public var isEmpty: Bool { places.isEmpty }
+    public var isEmpty: Bool { count == 0 }
 
     @inlinable
     public var cost: Cost { Cost(clamping: total) }
@@ -62,22 +62,24 @@ extension __CacheRecent {
 extension __CacheRecent {
     @inlinable
     public mutating func value(forKey key: Key) -> Value? {
-        guard let place = places[key] else { return nil }
+        guard let place = places[key],
+            case let position = Int(bitPattern: place),
+            (0..<nodes.count).contains(position)
+        else { return nil }
+        let value = nodes[position].element?.value
         renew(place)
-        return nodes[Int(bitPattern: place)].element?.value
+        return value
     }
 
     @inlinable
     public mutating func insert(_ value: Value, forKey key: Key, cost: Cost = .zero) {
         if let place = places[key] {
-            total -= nodes[Int(bitPattern: place)].element?.cost.wide ?? 0
-            nodes[Int(bitPattern: place)].element?.value = value
-            nodes[Int(bitPattern: place)].element?.cost = cost
+            replace(value, cost: cost, at: place)
             renew(place)
         } else {
             places[key] = append(Entry(key: key, value: value, cost: cost))
         }
-        total += cost.wide
+        total &+= cost.wide
         settle()
     }
 
@@ -99,15 +101,14 @@ extension __CacheRecent {
 extension __CacheRecent {
     @inlinable
     var exceeds: Bool {
-        if let count = bounds.count, places.count > Int(clamping: count) { return true }
+        if let count = bounds.count, self.count > Int(clamping: count) { return true }
         if let cost = bounds.cost, total > cost.wide { return true }
         return false
     }
 
     @inlinable
     mutating func settle() {
-        while !isEmpty, exceeds {
-            guard let entry = remove(at: used.head) else { return }
+        while exceeds, let entry = remove(at: used.head) {
             places.removeValue(forKey: entry.key)
         }
     }
@@ -122,36 +123,62 @@ extension __CacheRecent {
     @inlinable
     mutating func append(_ entry: Entry) -> Index<Node> {
         let place: Index<Node>
-        if vacant.head == vacant.sentinel {
+        let position = Int(bitPattern: vacant.head)
+        if (0..<nodes.count).contains(position) {
+            place = vacant.head
+            nodes[position].element = entry
+            vacant = unlinked(place, from: vacant)
+        } else {
             place = Index<Node>(Ordinal(UInt(nodes.count)))
             nodes.append(Node(links: InlineArray(repeating: used.sentinel), element: entry))
-        } else {
-            place = vacant.head
-            vacant = unlinked(place, from: vacant)
-            nodes[Int(bitPattern: place)].element = entry
         }
         used = appended(place, to: used)
         return place
     }
 
     @inlinable
+    mutating func replace(_ value: Value, cost: Cost, at place: Index<Node>) {
+        let position = Int(bitPattern: place)
+        if (0..<nodes.count).contains(position), let held = nodes[position].element?.cost {
+            total &-= held.wide
+            nodes[position].element?.value = value
+            nodes[position].element?.cost = cost
+        }
+    }
+
+    @inlinable
     mutating func remove(at place: Index<Node>) -> Entry? {
         used = unlinked(place, from: used)
+        let position = Int(bitPattern: place)
+        guard (0..<nodes.count).contains(position), let entry = nodes[position].element.take() else { return nil }
         vacant = appended(place, to: vacant)
-        guard let entry = nodes[Int(bitPattern: place)].element.take() else { return nil }
-        total -= entry.cost.wide
+        total &-= entry.cost.wide
         return entry
     }
 }
 
 extension __CacheRecent {
     @inlinable
+    static func link(_ nodes: borrowing MutableSpan<Node>, of place: Index<Node>, _ slot: Int) -> Index<Node> {
+        let position = Int(bitPattern: place)
+        guard (0..<nodes.count).contains(position) else { return place }
+        return nodes[position].links[slot & 1]
+    }
+
+    @inlinable
+    static func link(_ nodes: inout MutableSpan<Node>, of place: Index<Node>, _ slot: Int, to target: Index<Node>) {
+        let position = Int(bitPattern: place)
+        if (0..<nodes.count).contains(position) { nodes[position].links[slot & 1] = target }
+    }
+
+    @inlinable
     mutating func appended(_ place: Index<Node>, to header: Link<2>.Header<Node>) -> Link<2>.Header<Node> {
         var header = header
+        var nodes = nodes.mutableSpan
         Link<2>.append(
             place,
             header: &header,
-            setLink: { nodes[Int(bitPattern: $0)].links[$1] = $2 }
+            setLink: { Self.link(&nodes, of: $0, $1, to: $2) }
         )
         return header
     }
@@ -159,11 +186,12 @@ extension __CacheRecent {
     @inlinable
     mutating func unlinked(_ place: Index<Node>, from header: Link<2>.Header<Node>) -> Link<2>.Header<Node> {
         var header = header
+        var nodes = nodes.mutableSpan
         Link<2>.unlink(
             place,
             header: &header,
-            getLink: { nodes[Int(bitPattern: $0)].links[$1] },
-            setLink: { nodes[Int(bitPattern: $0)].links[$1] = $2 }
+            getLink: { Self.link(nodes, of: $0, $1) },
+            setLink: { Self.link(&nodes, of: $0, $1, to: $2) }
         )
         return header
     }

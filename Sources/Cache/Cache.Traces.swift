@@ -15,7 +15,6 @@ public struct __CacheTraces<Key: Hashable, Value> {
 
     @inlinable
     public init(capacity: Cardinal, variants: Cardinal = .one) {
-        precondition(variants > .zero)
         self.variants = variants
         self.spans = __CacheSpans(capacity: capacity)
     }
@@ -41,7 +40,7 @@ extension __CacheTraces {
         counts.made = counts.made.add.saturating(.one)
         var list = spans.value(for: key) ?? []
         list.insert(kept, at: 0)
-        if list.count > Int(clamping: variants) { list.removeLast() }
+        if list.count > Int(clamping: variants) { _ = list.popLast() }
         let forgotten = Cardinal(UInt(spans.keep(list, for: key).count))
         counts.forgotten = counts.forgotten.add.saturating(forgotten)
         return kept

@@ -51,4 +51,12 @@ import Testing
         #expect(cache.value(for: "a", at: 1) == 9)
         #expect(cache.value(for: "b", at: 1) == 2)
     }
+
+    @Test func `a capacity of zero holds nothing and still follows the version`() {
+        var cache = Cache<String, Int>.Versioned<Int>(capacity: 0)
+        cache.keep(1, for: "a", at: 3)
+        #expect(cache.count == 0)
+        #expect(cache.value(for: "a", at: 3) == nil)
+        #expect(cache.version == 3)
+    }
 }

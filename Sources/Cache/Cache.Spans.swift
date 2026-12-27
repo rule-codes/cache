@@ -11,13 +11,12 @@ public struct __CacheSpans<Key: Hashable, Value> {
     var shadowed: Set<Key> = []
 
     @usableFromInline
-    var filled = 0
+    var filled: Int128 = 0
 
     public let capacity: Cardinal
 
     @inlinable
     public init(capacity: Cardinal) {
-        precondition(capacity > .zero)
         self.capacity = capacity
     }
 }
@@ -32,7 +31,7 @@ extension __CacheSpans {
         if let found = current[key] { return found.value }
         guard let found = previous[key] else { return nil }
         current[key] = found
-        filled += found.cost
+        filled &+= Int128(found.cost)
         return found.value
     }
 
@@ -42,14 +41,13 @@ extension __CacheSpans {
         let cost = Int(clamping: cost)
         var released: [Key: Value] = [:]
         if let held = current[key] {
-            filled -= held.cost
-            if previous[key] != nil { shadowed.insert(key) }
+            filled &-= Int128(held.cost)
         } else if filled >= Int(clamping: capacity) {
             released = turn()
         }
-        if previous[key] != nil, current[key] == nil { shadowed.insert(key) }
+        if previous[key] != nil { shadowed.insert(key) }
         current[key] = (value, cost)
-        filled += cost
+        filled &+= Int128(cost)
         return released
     }
 

@@ -74,6 +74,8 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Async", package: "async"),
                 .product(name: "Async Promise", package: "async"),
+                .product(name: "Async Waiter", package: "async"),
+                .product(name: "Queue", package: "queue"),
                 .product(name: "Hash", package: "hash"),
             ]
         ),

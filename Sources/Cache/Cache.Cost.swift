@@ -2,11 +2,6 @@ public struct __CacheCost: Hashable, Sendable {
     public let rawValue: Int
 
     @inlinable
-    public init(_ value: some BinaryInteger) {
-        self.rawValue = Int(value)
-    }
-
-    @inlinable
     public init(clamping value: some BinaryInteger) {
         self.rawValue = Int(clamping: value)
     }
@@ -18,7 +13,7 @@ extension __CacheRecent {
 
 extension __CacheCost {
     @inlinable
-    public static var zero: Self { Self(0) }
+    public static var zero: Self { Self(clamping: 0) }
 
     @inlinable
     var wide: Int128 { Int128(self.rawValue) }
@@ -32,7 +27,7 @@ extension __CacheCost: Comparable {
 extension __CacheCost: ExpressibleByIntegerLiteral {
     @inlinable
     public init(integerLiteral value: Int) {
-        self.init(value)
+        self.init(clamping: value)
     }
 }
 

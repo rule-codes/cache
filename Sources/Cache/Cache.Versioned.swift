@@ -11,7 +11,6 @@ public struct __CacheVersioned<Key: Hashable, Value, Version: Comparable> {
 
     @inlinable
     public init(capacity: Cardinal) {
-        precondition(capacity > .zero)
         self.capacity = capacity
     }
 }
@@ -35,7 +34,7 @@ extension __CacheVersioned {
             entries.removeAll(keepingCapacity: true)
             held = version
         }
-        entries[key] = value
+        if capacity > .zero { entries[key] = value }
     }
 
     @inlinable

@@ -1,10 +1,12 @@
 extension Cache {
 
     @usableFromInline
-    enum Action {
+    enum Action: Sendable {
         case returnValue(Value)
 
-        case join(UInt64)
+        case fail(Cache.Error)
+
+        case join
         case compute(UInt64)
     }
 }

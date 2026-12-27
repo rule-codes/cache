@@ -39,6 +39,11 @@
             Self.record("__CacheRecent.makeIterator()", expected: 0) {
                 for entry in recent { Benchmark.consume(entry.value) }
             }
+            var iterator = recent.makeIterator()
+            Self.record("__CacheRecent.Iterator.next()", expected: 0) { Benchmark.consume(iterator.next()?.value) }
+            Self.record("__CacheRecent.underestimatedCount", expected: 0) {
+                Benchmark.consume(recent.underestimatedCount)
+            }
             Self.record("__CacheRecent.removeValue(forKey:)", expected: 0) {
                 Benchmark.consume(recent.removeValue(forKey: 5))
             }

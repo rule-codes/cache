@@ -126,4 +126,55 @@ import Testing
         #expect(released == [1: "a", 9: "x"])
         #expect(third.value(for: 1) == "A")
     }
+
+    @Test func `with a capacity of zero every new key starts a span`() {
+        var spans = Cache<Int, String>.Spans(capacity: 0)
+        #expect(spans.keep("a", for: 1).isEmpty)
+        #expect(spans.keep("b", for: 2).isEmpty)
+        #expect(spans.keep("c", for: 3) == [1: "a"])
+        #expect(spans.count == 2)
+    }
+
+    @Test func `costs beyond the largest number do not trap`() {
+        let most = Cardinal(UInt.max)
+        var spans = Cache<Int, String>.Spans(capacity: 10)
+        spans.keep("a", for: 1, cost: 9)
+        spans.keep("b", for: 2, cost: most)
+        spans.keep("c", for: 3, cost: 9)
+        #expect(spans.value(for: 2) == "b")
+        spans.keep("d", for: 3, cost: most)
+        #expect(spans.keep("e", for: 4) == [1: "a"])
+        #expect(spans.value(for: 3) == "d")
+        #expect(spans.value(for: 2) == "b")
+        #expect(spans.keep("f", for: 5).isEmpty)
+        #expect(spans.count == 4)
+    }
+
+    @Test func `a value carried into this span and then replaced is given back`() {
+        var spans = Cache<Int, String>.Spans(capacity: 2)
+        spans.keep("a", for: 1)
+        spans.keep("x", for: 9)
+        spans.keep("b", for: 2)
+        #expect(spans.value(for: 1) == "a")
+        spans.keep("A", for: 1)
+        #expect(spans.keep("c", for: 3) == [1: "a", 9: "x"])
+        #expect(spans.value(for: 1) == "A")
+    }
+
+    @Test func `count holds a key of both spans once`() {
+        var spans = Cache<Int, String>.Spans(capacity: 3)
+        for key in 1...3 { spans.keep("a", for: key) }
+        spans.turn()
+        #expect(spans.value(for: 1) == "a")
+        #expect(spans.count == 3)
+    }
+
+    @Test func `spans of equal cost and different keys are not equal`() {
+        var one = Cache<Int, String>.Spans(capacity: 8)
+        one.keep("a", for: 1, cost: 2)
+        var two = Cache<Int, String>.Spans(capacity: 8)
+        two.keep("a", for: 1)
+        two.keep("a", for: 2)
+        #expect(one != two)
+    }
 }

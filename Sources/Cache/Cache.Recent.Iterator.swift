@@ -6,15 +6,11 @@ extension __CacheRecent {
         let nodes: [Node]
 
         @usableFromInline
-        let end: Index<Node>
-
-        @usableFromInline
         var place: Index<Node>
 
         @inlinable
         init(_ recent: __CacheRecent) {
             self.nodes = recent.nodes
-            self.end = recent.used.sentinel
             self.place = recent.used.head
         }
     }
@@ -25,8 +21,9 @@ extension __CacheRecent.Iterator: Sendable where Key: Sendable, Value: Sendable 
 extension __CacheRecent.Iterator {
     @inlinable
     mutating func entry() -> __CacheRecent.Entry? {
-        guard place != end else { return nil }
-        let node = nodes[Int(bitPattern: place)]
+        let position = Int(bitPattern: place)
+        guard (0..<nodes.count).contains(position) else { return nil }
+        let node = nodes[position]
         place = node.links[0]
         return node.element
     }

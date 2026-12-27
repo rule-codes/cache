@@ -177,11 +177,56 @@ struct `Cache.Bounded Tests` {
         #expect(cache.value(forKey: "b") == 2)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func `zero capacity traps`() async {
-        await #expect(processExitsWith: .failure) {
-            _ = Cache<String, Int>.Bounded(capacity: 0)
-        }
+    @Test
+    func `a capacity of zero holds nothing`() {
+        var cache = Cache<String, Int>.Bounded(capacity: 0)
+        cache.insert(1, forKey: "a")
+        cache.insert(2, forKey: "b")
+
+        #expect(cache.isEmpty)
+        #expect(cache.value(forKey: "b") == nil)
+    }
+
+    @Test
+    func `a removed key no longer takes a turn in the eviction order`() {
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
+        cache.insert(1, forKey: "a")
+        cache.insert(2, forKey: "b")
+        cache.removeValue(forKey: "a")
+        cache.insert(3, forKey: "c")
+        cache.insert(4, forKey: "d")
+
+        #expect(cache.count == 2)
+        #expect(cache.value(forKey: "b") == nil)
+        #expect(cache.value(forKey: "c") == 3)
+        #expect(cache.value(forKey: "d") == 4)
+    }
+
+    @Test
+    func `the eviction order starts anew after removeAll`() {
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
+        cache.insert(1, forKey: "a")
+        cache.insert(2, forKey: "b")
+        cache.removeAll()
+        for (value, key) in ["c", "d", "e"].enumerated() { cache.insert(value, forKey: key) }
+
+        #expect(cache.count == 2)
+        #expect(cache.value(forKey: "c") == nil)
+        #expect(cache.value(forKey: "e") == 2)
+    }
+
+    @Test
+    func `a key that filter put out no longer takes a turn in the eviction order`() {
+        var cache = Cache<String, Int>.Bounded(capacity: 2)
+        cache.insert(1, forKey: "a")
+        cache.insert(2, forKey: "b")
+        cache.filter { key, _ in key == "b" }
+        for (value, key) in ["c", "d"].enumerated() { cache.insert(value, forKey: key) }
+
+        #expect(cache.count == 2)
+        #expect(cache.value(forKey: "b") == nil)
+        #expect(cache.value(forKey: "c") == 0)
+        #expect(cache.value(forKey: "d") == 1)
     }
 
     @Test

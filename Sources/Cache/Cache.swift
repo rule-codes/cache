@@ -46,32 +46,21 @@ extension Cache {
         compute: @Sendable () async throws(Failure) -> Value
     ) async throws(Cache.Error) -> Value {
 
-        let action = _storage.withLock { state -> Action in
-            guard let entry = state.entries[key] else {
+        var action = _storage.withLock { $0.action(for: key) }
+        while true {
+            switch action {
+            case .returnValue(let value):
+                return value
 
-                return .compute(state.begin(key))
+            case .fail(let error):
+                throw error
+
+            case .join:
+                action = await join(key)
+
+            case .compute(let number):
+                return try await computeAndPublish(key: key, number, compute: compute)
             }
-            switch entry.state {
-            case .ready(let value):
-
-                return .returnValue(value)
-
-            case .computing:
-
-                return .join(entry.number)
-            }
-        }
-
-        switch action {
-        case .returnValue(let value):
-            return value
-
-        case .join(let number):
-            if let value = try await waitForValue(of: key, number) { return value }
-            return try await value(for: key, compute: compute)
-
-        case .compute(let number):
-            return try await computeAndPublish(key: key, number, compute: compute)
         }
     }
 }
@@ -79,44 +68,34 @@ extension Cache {
 extension Cache {
 
     @usableFromInline
-    func waitForValue(of key: Key, _ number: UInt64) async throws(Cache.Error) -> Value? {
+    func join(_ key: Key) async -> Action {
         let flag = Async.Waiter.Flag()
 
-        let outcome = await withTaskCancellationHandler {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Entry.Waiters.Outcome?, Never>) in
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Action, Never>) in
+                let resume: @Sendable (Action) -> Void = { continuation.resume(returning: $0) }
                 let resumption = _storage.withLock { state -> Async.Waiter.Resumption? in
-                    guard let entry = state.entries[key], entry.number == number else {
+                    guard case .computing(let waiters) = state.entries[key]?.state else {
+                        let action = state.action(for: key)
+                        return Async.Waiter.Resumption { resume(action) }
+                    }
 
-                        return Async.Waiter.Resumption {
-                            continuation.resume(returning: nil)
+                    if flag.cancelled {
+                        return Async.Waiter.Resumption { resume(.fail(.cancelled)) }
+                    }
+
+                    let asyncContinuation = Async.Continuation<Entry.Waiters.Outcome> { outcome in
+                        switch outcome {
+                        case .success(let value): resume(.returnValue(value))
+                        case .failure(let error): resume(.fail(error))
                         }
                     }
-                    switch entry.state {
-                    case .ready(let value):
-
-                        return Async.Waiter.Resumption {
-                            continuation.resume(returning: Entry.Waiters.Outcome.success(value))
-                        }
-
-                    case .computing(let waiters):
-
-                        if flag.cancelled {
-                            return Async.Waiter.Resumption {
-                                continuation.resume(returning: Entry.Waiters.Outcome.failure(.cancelled))
-                            }
-                        }
-
-                        let asyncContinuation = Async.Continuation<Entry.Waiters.Outcome> {
-                            outcome in
-                            continuation.resume(returning: outcome)
-                        }
-                        let waiterEntry = Async.Waiter.Entry(
-                            continuation: asyncContinuation,
-                            flag: flag
-                        )
-                        waiters.queue.enqueue(waiterEntry)
-                        return nil
-                    }
+                    let waiterEntry = Async.Waiter.Entry(
+                        continuation: asyncContinuation,
+                        flag: flag
+                    )
+                    waiters.queue.enqueue(waiterEntry)
+                    return nil
                 }
 
                 if let resumption {
@@ -130,19 +109,8 @@ extension Cache {
         } onCancel: {
 
             if flag.cancel() {
-                pumpCancelledWaiters(of: key, number)
+                pumpCancelledWaiters(of: key)
             }
-        }
-
-        switch outcome {
-        case nil:
-            return nil
-
-        case .success(let value):
-            return value
-
-        case .failure(let error):
-            throw error
         }
     }
 }
@@ -150,10 +118,10 @@ extension Cache {
 extension Cache {
 
     @usableFromInline
-    func pumpCancelledWaiters(of key: Key, _ number: UInt64) {
+    func pumpCancelledWaiters(of key: Key) {
         var resumptions = Resumptions(initialCapacity: 0)
         _storage.withLock { state in
-            guard let entry = state.entries[key], entry.number == number, case .computing(let waiters) = entry.state else {
+            guard case .computing(let waiters) = state.entries[key]?.state else {
 
                 return
             }
@@ -221,7 +189,13 @@ extension Cache {
 
         resumptions.drain { $0.resume() }
 
-        return try result.get()
+        switch result {
+        case .success(let value):
+            return value
+
+        case .failure(let error):
+            throw error
+        }
     }
 }
 

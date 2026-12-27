@@ -11,7 +11,6 @@ public struct __CacheBounded<Key: Hashable, Value> {
 
     @inlinable
     public init(capacity: Cardinal) {
-        precondition(capacity > .zero)
         self.capacity = capacity
     }
 }
@@ -31,8 +30,8 @@ extension __CacheBounded {
             return
         }
         order.append(key)
-        if entries.count > Int(clamping: capacity) {
-            let oldest = order.removeFirst()
+        if entries.count > Int(clamping: capacity), let oldest = order.first {
+            order.removeFirst()
             entries.removeValue(forKey: oldest)
         }
     }
@@ -77,17 +76,13 @@ extension __CacheBounded {
 
     @inlinable
     public mutating func filter(_ isIncluded: (Key, Value) -> Bool) {
-        var kept = 0
-        for index in order.indices {
-            let key = order[index]
-            guard let value = entries[key] else { continue }
-            if isIncluded(key, value) {
-                order[kept] = key
-                kept += 1
-            } else {
-                entries.removeValue(forKey: key)
-            }
+        var remaining: [Key: Value] = [:]
+        swap(&remaining, &entries)
+        order.removeAll { key in
+            if let value = remaining[key], isIncluded(key, value) { return false }
+            remaining.removeValue(forKey: key)
+            return true
         }
-        order.removeLast(order.count - kept)
+        swap(&remaining, &entries)
     }
 }
