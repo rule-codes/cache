@@ -52,7 +52,7 @@ let package = Package(
             name: "Cache",
             dependencies: [
                 .product(name: "Cardinal", package: "cardinal"),
-                .product(name: "Effect", package: "effect"),
+                .product(name: "Effect", package: "effect", condition: .when(traits: ["Effect"])),
                 .product(name: "Async Waiter", package: "async"),
                 .product(name: "Array", package: "array"),
                 .product(name: "Async", package: "async"),
