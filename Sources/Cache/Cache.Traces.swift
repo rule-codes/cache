@@ -29,7 +29,7 @@ extension __CacheTraces {
     @inlinable
     public mutating func found(_ key: Hash.Once<Key>, where holds: (Value) -> Bool = { _ in true }) -> Kept? {
         guard let found = spans.value(for: key)?.first(where: { holds($0.value) }) else { return nil }
-        counts.found += .one
+        counts.found = counts.found.add.saturating(.one)
         return found
     }
 
@@ -38,11 +38,12 @@ extension __CacheTraces {
     public mutating func keep(_ value: Value, for key: Hash.Once<Key>) -> Kept {
         let kept = Kept(value: value, number: next)
         next += 1
-        counts.made += .one
+        counts.made = counts.made.add.saturating(.one)
         var list = spans.value(for: key) ?? []
         list.insert(kept, at: 0)
         if list.count > Int(clamping: variants) { list.removeLast() }
-        counts.forgotten += Cardinal(UInt(spans.keep(list, for: key).count))
+        let forgotten = Cardinal(UInt(spans.keep(list, for: key).count))
+        counts.forgotten = counts.forgotten.add.saturating(forgotten)
         return kept
     }
 
