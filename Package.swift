@@ -46,6 +46,7 @@ let package = Package(
         ),
         .package(url: "https://github.com/rule-codes/hash", branch: "main"),
         .package(url: "https://github.com/rule-codes/link", branch: "main"),
+        .package(url: "https://github.com/rule-codes/random", branch: "main"),
     ],
     targets: [
         .target(
@@ -77,6 +78,7 @@ let package = Package(
                 .product(name: "Async Waiter", package: "async"),
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Hash", package: "hash"),
+                .product(name: "Random", package: "random"),
             ]
         ),
     ],

@@ -1,5 +1,6 @@
 import Cache
 import Cardinal
+import Random
 import Testing
 
 @Suite struct `Cache.Recent Tests` {
@@ -42,23 +43,11 @@ import Testing
         }
     }
 
-    struct Seeded: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var mixed = state
-            mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-            return mixed ^ (mixed >> 31)
-        }
-    }
-
     static func keys<Value>(_ recent: Cache<Int, Value>.Recent) -> [Int] { recent.map(\.key) }
 
     @Test(arguments: 0..<40 as Range<UInt64>)
     func `every run of steps agrees with a plain list`(seed: UInt64) {
-        var random = Seeded(state: seed)
+        var random = Random.Splitmix64(seed: seed)
         var recent = Cache<Int, Int>.Recent()
         var model = Model()
         for step in 0..<500 {
