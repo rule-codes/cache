@@ -119,7 +119,7 @@ extension Cache {
 
     @usableFromInline
     func pumpCancelledWaiters(of key: Key) {
-        var resumptions = Resumptions(initialCapacity: 0)
+        var resumptions = Resumptions()
         _storage.withLock { state in
             guard case .computing(let waiters) = state.entries[key]?.state else {
 
@@ -161,7 +161,7 @@ extension Cache {
             result = .failure(Error(failure: error))
         }
 
-        var resumptions = Resumptions(initialCapacity: 0)
+        var resumptions = Resumptions()
         _storage.withLock { state in
             guard let entry = state.entries[key], entry.number == number, case .computing(let waiters) = entry.state else {
 
@@ -340,7 +340,7 @@ extension Cache {
         into resumptions: inout Resumptions?
     ) {
         if resumptions == nil {
-            resumptions = Resumptions(initialCapacity: 0)
+            resumptions = Resumptions()
         }
         waiters.queue.drain { waiterEntry in
             resumptions?.append(waiterEntry.resumption(with: outcome))
