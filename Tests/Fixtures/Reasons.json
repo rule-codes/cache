@@ -1,16 +1,9 @@
 [
   {
-    "place": "Sources/Cache/Cache.Bounded.swift removeValue index",
-    "digest": "01bb60449495f350-46ccff39ca3637e4",
-    "claim": "safe",
-    "reason": "index is what order.firstIndex(of: key) gave in the condition of the same if, and nothing writes order between that search and remove(at:), so it is the position of an element that order holds.",
-    "writer": 9922
-  },
-  {
     "place": "Sources/Cache/Cache.swift join unseen",
-    "digest": "21d7fdd972c51263-1b54fac7cfe2dbc8",
+    "digest": "364d1eff68f748c0-320560922a5e0416",
     "claim": "safe",
     "reason": "A checked continuation stops the process when it is resumed twice. The closure given to _storage.withLock in join hands resume to one thing on each path: to the Resumption it returns, which resumption.resume() consumes once, or to waiterEntry, which is moved into waiters.queue while nil is returned. Both types cannot be copied, and collect, computeAndPublish and pumpCancelledWaiters take each entry out of the queue under the same lock and make its one Resumption by consuming it.",
-    "writer": 9922
+    "writer": 11705
   }
 ]
