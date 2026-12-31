@@ -2,7 +2,7 @@ import _Concurrency
 
 extension Cache {
 
-    public enum Error: Swift::Error, Sendable {
+    public enum Error: Swift::Error {
 
         case computeFailed(any Swift::Error)
 
