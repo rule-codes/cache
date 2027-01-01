@@ -31,89 +31,85 @@ struct `Cache Tests` {
     @Suite struct `Edge Case` {}
     @Suite struct Integration {}
 
-    #if DEBUG
-        private static func isComputing(
-            in cache: Cache<String, Int>,
-            for key: String
-        ) -> Bool {
-            cache._storage.withLock { state in
-                guard let entry = state.entries[key],
-                    case .computing = entry.state
-                else {
-                    return false
-                }
-                return true
+    private static func isComputing(
+        in cache: Cache<String, Int>,
+        for key: String
+    ) -> Bool {
+        cache._storage.withLock { state in
+            guard let entry = state.entries[key],
+                case .computing = entry.state
+            else {
+                return false
             }
+            return true
         }
+    }
 
-        private static func waiter(
-            in cache: Cache<String, Int>,
-            for key: String
-        ) async -> Task<Result<Int?, Cache<String, Int>.Error>, Never> {
-            let enqueued = Async.Gate()
-            cache.waiterEnqueued.withLock { $0.call = { _ = enqueued.open() } }
-            _ = cache._storage.withLock { $0.begin(key) }
-            let task = Task { await Self.wait(in: cache, for: key) }
-            await enqueued.wait()
-            return task
-        }
-    #endif
+    private static func waiter(
+        in cache: Cache<String, Int>,
+        for key: String
+    ) async -> Task<Result<Int?, Cache<String, Int>.Error>, Never> {
+        let enqueued = Async.Gate()
+        _ = cache._storage.withLock { $0.begin(key) }
+        let task = Task { await Self.wait(in: cache, for: key) { _ = enqueued.open() } }
+        await enqueued.wait()
+        return task
+    }
 
     private static func wait(
         in cache: Cache<String, Int>,
-        for key: String
+        for key: String,
+        enqueued: @Sendable () -> Void = {}
     ) async -> Result<Int?, Cache<String, Int>.Error> {
-        switch await cache.join(key) {
+        switch await cache.join(key, enqueued: enqueued) {
         case .returnValue(let value): .success(value)
         case .fail(let error): .failure(error)
         case .join, .compute: .success(nil)
         }
     }
 
-    #if DEBUG
-        @Test(.hang)
-        func `keeping a value resumes the waiters of a computation with it`() async throws {
-            let cache = Cache<String, Int>()
-            let waiter = await Self.waiter(in: cache, for: "record")
-            #expect(cache.count == 1)
-            #expect(!cache.contains(key: "record"))
+    @Test(.hang)
+    func `keeping a value resumes the waiters of a computation with it`() async throws {
+        let cache = Cache<String, Int>()
+        let waiter = await Self.waiter(in: cache, for: "record")
+        #expect(cache.count == 1)
+        #expect(!cache.contains(key: "record"))
 
-            cache.keep(42, for: "record")
+        cache.keep(42, for: "record")
 
-            #expect(try await waiter.value.get() == 42)
-            #expect(cache.count == 1)
-            #expect(cache.contains(key: "record"))
+        #expect(try await waiter.value.get() == 42)
+        #expect(cache.count == 1)
+        #expect(cache.contains(key: "record"))
+    }
+
+    @Test(.hang)
+    func `removing a key that is computed cancels its waiters`() async {
+        let cache = Cache<String, Int>()
+        let waiter = await Self.waiter(in: cache, for: "record")
+
+        #expect(cache.removeValue(for: "record") == nil)
+
+        guard case .failure(.cancelled) = await waiter.value else {
+            Issue.record("expected the waiter to be cancelled")
+            return
         }
+        #expect(cache.isEmpty)
+    }
 
-        @Test(.hang)
-        func `removing a key that is computed cancels its waiters`() async {
-            let cache = Cache<String, Int>()
-            let waiter = await Self.waiter(in: cache, for: "record")
+    @Test(.hang)
+    func `removing every entry cancels the waiters and forgets the ready values`() async {
+        let cache = Cache<String, Int>()
+        cache.keep(1, for: "ready")
+        let waiter = await Self.waiter(in: cache, for: "record")
 
-            #expect(cache.removeValue(for: "record") == nil)
+        cache.removeAll()
 
-            guard case .failure(.cancelled) = await waiter.value else {
-                Issue.record("expected the waiter to be cancelled")
-                return
-            }
-            #expect(cache.isEmpty)
+        guard case .failure(.cancelled) = await waiter.value else {
+            Issue.record("expected the waiter to be cancelled")
+            return
         }
-
-        @Test(.hang)
-        func `removing every entry cancels the waiters and forgets the ready values`() async {
-            let cache = Cache<String, Int>()
-            cache.keep(1, for: "ready")
-            let waiter = await Self.waiter(in: cache, for: "record")
-
-            cache.removeAll()
-
-            guard case .failure(.cancelled) = await waiter.value else {
-                Issue.record("expected the waiter to be cancelled")
-                return
-            }
-            #expect(cache.isEmpty)
-        }
-    #endif
+        #expect(cache.isEmpty)
+    }
 
     @Test
     func `removing a key gives back its ready value once`() {
@@ -187,173 +183,163 @@ struct `Cache Tests` {
         #expect(cache.cached(for: "answer") == nil)
     }
 
-    #if DEBUG
-        @Test(.hang)
-        func `two expired readers preserve and join a replacement computation`() async throws {
-            let cache = Cache<String, Int>()
-            let producerStarted = Async.Gate()
-            let releaseProducer = Async.Gate()
-            let waiterEnqueued = Async.Gate()
-            cache.keep(0, for: "record")
+    @Test(.hang)
+    func `two expired readers preserve and join a replacement computation`() async throws {
+        let cache = Cache<String, Int>()
+        let producerStarted = Async.Gate()
+        let releaseProducer = Async.Gate()
+        let waiterEnqueued = Async.Gate()
+        cache.keep(0, for: "record")
 
-            let firstRemoval = cache.removeValue(for: "record") { $0 == 0 }
-            #expect(firstRemoval == 0)
+        let firstRemoval = cache.removeValue(for: "record") { $0 == 0 }
+        #expect(firstRemoval == 0)
 
-            let producer = Task {
-                try await cache.value(for: "record") {
+        let producer = Task {
+            try await cache.value(for: "record") {
+                _ = producerStarted.open()
+                await releaseProducer.wait()
+                return 42
+            }
+        }
+        await producerStarted.wait()
+
+        let secondRemoval = cache.removeValue(for: "record") { _ in true }
+        #expect(secondRemoval == nil)
+
+        let waiter = Task {
+            try await cache.value(for: "record", enqueued: { _ = waiterEnqueued.open() }, compute: { -1 })
+        }
+        await waiterEnqueued.wait()
+        #expect(Self.isComputing(in: cache, for: "record"))
+
+        _ = releaseProducer.open()
+
+        #expect(try await producer.value == 42)
+        #expect(try await waiter.value == 42)
+        #expect(cache.cached(for: "record") == 42)
+    }
+
+    @Test(.hang)
+    func `cancelling a waiter while compute is stuck resumes it promptly`() async throws {
+        let cache = Cache<String, Int>()
+        let producerStarted = Async.Gate()
+        let releaseProducer = Async.Gate()
+        let waiterOutcome = Outcome<Int>()
+        let waiterEnqueued = Async.Gate()
+        let waiterCompleted = Async.Gate()
+
+        let producer = Task {
+            do throws(Cache<String, Int>.Error) {
+                _ = try await cache.value(for: "stuck") {
                     _ = producerStarted.open()
                     await releaseProducer.wait()
-                    return 42
+                    return 0
                 }
+            } catch {
+
             }
-            await producerStarted.wait()
-
-            let secondRemoval = cache.removeValue(for: "record") { _ in true }
-            #expect(secondRemoval == nil)
-
-            cache.waiterEnqueued.withLock { $0.call = { _ = waiterEnqueued.open() } }
-            let waiter = Task {
-                try await cache.value(for: "record") { -1 }
-            }
-            await waiterEnqueued.wait()
-            #expect(Self.isComputing(in: cache, for: "record"))
-
-            _ = releaseProducer.open()
-
-            #expect(try await producer.value == 42)
-            #expect(try await waiter.value == 42)
-            #expect(cache.cached(for: "record") == 42)
         }
-    #endif
 
-    #if DEBUG
+        await producerStarted.wait()
 
-        @Test(.hang)
-        func `cancelling a waiter while compute is stuck resumes it promptly`() async throws {
-            let cache = Cache<String, Int>()
-            let producerStarted = Async.Gate()
-            let releaseProducer = Async.Gate()
-            let waiterOutcome = Outcome<Int>()
-            let waiterEnqueued = Async.Gate()
-            let waiterCompleted = Async.Gate()
-
-            let producer = Task {
-                do throws(Cache<String, Int>.Error) {
-                    _ = try await cache.value(for: "stuck") {
-                        _ = producerStarted.open()
-                        await releaseProducer.wait()
-                        return 0
-                    }
-                } catch {
-
-                }
+        let waiter = Task {
+            let outcome: Outcome<Int>.Terminal
+            do throws(Cache<String, Int>.Error) {
+                let value = try await cache.value(for: "stuck", enqueued: { _ = waiterEnqueued.open() }, compute: { 0 })
+                outcome = .succeeded(value)
+            } catch {
+                outcome = .threw(error)
             }
-
-            await producerStarted.wait()
-
-            cache.waiterEnqueued.withLock { $0.call = { _ = waiterEnqueued.open() } }
-            let waiter = Task {
-                let outcome: Outcome<Int>.Terminal
-                do throws(Cache<String, Int>.Error) {
-                    let value = try await cache.value(for: "stuck") { 0 }
-                    outcome = .succeeded(value)
-                } catch {
-                    outcome = .threw(error)
-                }
-                await waiterOutcome.record(outcome)
-                _ = waiterCompleted.open()
-            }
-
-            await waiterEnqueued.wait()
-            #expect(Self.isComputing(in: cache, for: "stuck"))
-
-            waiter.cancel()
-
-            await waiterCompleted.wait()
-            let observed = await waiterOutcome.value
-
-            switch observed {
-            case .threw(let error):
-                if let cacheError = error as? Cache<String, Int>.Error {
-                    guard case .cancelled = cacheError else {
-                        Issue.record("expected .cancelled, got \(cacheError)")
-                        break
-                    }
-                } else {
-                    Issue.record("expected a Cache.Error, got \(type(of: error)): \(error)")
-                }
-
-            case .succeeded(let value):
-                Issue.record(
-                    "expected cancellation to resume the waiter with .cancelled, but it succeeded with \(value)"
-                )
-
-            case nil:
-                Issue.record("waiter completed without recording a terminal result")
-            }
-
-            _ = releaseProducer.open()
-            _ = await producer.value
-            _ = await waiter.value
+            await waiterOutcome.record(outcome)
+            _ = waiterCompleted.open()
         }
-    #endif
 
-    #if DEBUG
-        @Test(.hang)
-        func `cancelling the computing caller makes it and its waiters throw cancelled`() async throws {
-            let cache = Cache<String, Int>()
-            let producerStarted = Async.Gate()
-            let producerCancelled = Async.Gate()
-            let waiterEnqueued = Async.Gate()
+        await waiterEnqueued.wait()
+        #expect(Self.isComputing(in: cache, for: "stuck"))
 
-            let producer = Task { () -> Result<Int, Cache<String, Int>.Error> in
-                do throws(Cache<String, Int>.Error) {
-                    return .success(
-                        try await cache.value(for: "slow") {
-                            _ = producerStarted.open()
-                            await withTaskCancellationHandler {
-                                await producerCancelled.wait()
-                            } onCancel: {
-                                _ = producerCancelled.open()
-                            }
-                            throw CancellationError()
-                        }
-                    )
-                } catch {
-                    return .failure(error)
-                }
-            }
-            await producerStarted.wait()
+        waiter.cancel()
 
-            cache.waiterEnqueued.withLock { $0.call = { _ = waiterEnqueued.open() } }
-            let waiter = Task { () -> Result<Int, Cache<String, Int>.Error> in
-                do throws(Cache<String, Int>.Error) {
-                    return .success(try await cache.value(for: "slow") { -1 })
-                } catch {
-                    return .failure(error)
-                }
-            }
-            await waiterEnqueued.wait()
+        await waiterCompleted.wait()
+        let observed = await waiterOutcome.value
 
-            producer.cancel()
-
-            for (name, task) in [("computing caller", producer), ("waiter", waiter)] {
-                switch await task.value {
-                case .failure(.cancelled):
+        switch observed {
+        case .threw(let error):
+            if let cacheError = error as? Cache<String, Int>.Error {
+                guard case .cancelled = cacheError else {
+                    Issue.record("expected .cancelled, got \(cacheError)")
                     break
-
-                case .failure(let error):
-                    Issue.record("expected the \(name) to throw .cancelled, got \(error)")
-
-                case .success(let value):
-                    Issue.record("expected the \(name) to throw .cancelled, got \(value)")
                 }
+            } else {
+                Issue.record("expected a Cache.Error, got \(type(of: error)): \(error)")
             }
 
-            #expect(cache.cached(for: "slow") == nil)
-            #expect(cache.isEmpty)
+        case .succeeded(let value):
+            Issue.record(
+                "expected cancellation to resume the waiter with .cancelled, but it succeeded with \(value)"
+            )
+
+        case nil:
+            Issue.record("waiter completed without recording a terminal result")
         }
-    #endif
+
+        _ = releaseProducer.open()
+        _ = await producer.value
+        _ = await waiter.value
+    }
+
+    @Test(.hang)
+    func `cancelling the computing caller makes it and its waiters throw cancelled`() async throws {
+        let cache = Cache<String, Int>()
+        let producerStarted = Async.Gate()
+        let producerCancelled = Async.Gate()
+        let waiterEnqueued = Async.Gate()
+
+        let producer = Task { () -> Result<Int, Cache<String, Int>.Error> in
+            do throws(Cache<String, Int>.Error) {
+                return .success(
+                    try await cache.value(for: "slow") {
+                        _ = producerStarted.open()
+                        await withTaskCancellationHandler {
+                            await producerCancelled.wait()
+                        } onCancel: {
+                            _ = producerCancelled.open()
+                        }
+                        throw CancellationError()
+                    }
+                )
+            } catch {
+                return .failure(error)
+            }
+        }
+        await producerStarted.wait()
+
+        let waiter = Task { () -> Result<Int, Cache<String, Int>.Error> in
+            do throws(Cache<String, Int>.Error) {
+                return .success(try await cache.value(for: "slow", enqueued: { _ = waiterEnqueued.open() }, compute: { -1 }))
+            } catch {
+                return .failure(error)
+            }
+        }
+        await waiterEnqueued.wait()
+
+        producer.cancel()
+
+        for (name, task) in [("computing caller", producer), ("waiter", waiter)] {
+            switch await task.value {
+            case .failure(.cancelled):
+                break
+
+            case .failure(let error):
+                Issue.record("expected the \(name) to throw .cancelled, got \(error)")
+
+            case .success(let value):
+                Issue.record("expected the \(name) to throw .cancelled, got \(value)")
+            }
+        }
+
+        #expect(cache.cached(for: "slow") == nil)
+        #expect(cache.isEmpty)
+    }
 
     @Test(.hang)
     func `a failed computation does not poison the next request`() async throws {

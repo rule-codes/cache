@@ -17,20 +17,9 @@ public final class Cache<Key: Hashable & Sendable, Value: Sendable>: Sendable {
     @usableFromInline
     let _storage: Mutex<State>
 
-    #if DEBUG
-        // SAFETY: a test sets the hook from its own task while the cache calls it from the waiting task, in
-        // synchronous code; the lock is held only to read or write the closure.
-        let waiterEnqueued: Mutex<Enqueued>
-
-        public init() {
-            self._storage = Mutex(State())
-            self.waiterEnqueued = Mutex(Enqueued())
-        }
-    #else
-        public init() {
-            self._storage = Mutex(State())
-        }
-    #endif
+    public init() {
+        self._storage = Mutex(State())
+    }
 }
 
 extension Cache {
@@ -45,6 +34,14 @@ extension Cache {
 
         compute: @Sendable () async throws(Failure) -> Value
     ) async throws(Cache.Error) -> Value {
+        try await value(for: key, enqueued: {}, compute: compute)
+    }
+
+    func value<Failure: Swift::Error>(
+        for key: Key,
+        enqueued: @Sendable () -> Void,
+        compute: @Sendable () async throws(Failure) -> Value
+    ) async throws(Cache.Error) -> Value {
 
         var action = _storage.withLock { $0.action(for: key) }
         while true {
@@ -56,7 +53,7 @@ extension Cache {
                 throw error
 
             case .join:
-                action = await join(key)
+                action = await join(key, enqueued: enqueued)
 
             case .compute(let number):
                 return try await computeAndPublish(key: key, number, compute: compute)
@@ -68,7 +65,7 @@ extension Cache {
 extension Cache {
 
     @usableFromInline
-    func join(_ key: Key) async -> Action {
+    func join(_ key: Key, enqueued: @Sendable () -> Void = {}) async -> Action {
         let flag = Async.Waiter.Flag()
 
         return await withTaskCancellationHandler {
@@ -101,9 +98,7 @@ extension Cache {
                 if let resumption {
                     resumption.resume()
                 } else {
-                    #if DEBUG
-                        waiterEnqueued.withLock { $0.call }?()
-                    #endif
+                    enqueued()
                 }
             }
         } onCancel: {
