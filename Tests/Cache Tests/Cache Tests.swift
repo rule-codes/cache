@@ -2,6 +2,7 @@ import Async
 import Async_Promise
 import Async_Waiter
 import Queue
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -70,7 +71,7 @@ struct `Cache Tests` {
     }
 
     #if DEBUG
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `keeping a value resumes the waiters of a computation with it`() async throws {
             let cache = Cache<String, Int>()
             let waiter = await Self.waiter(in: cache, for: "record")
@@ -84,7 +85,7 @@ struct `Cache Tests` {
             #expect(cache.contains(key: "record"))
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `removing a key that is computed cancels its waiters`() async {
             let cache = Cache<String, Int>()
             let waiter = await Self.waiter(in: cache, for: "record")
@@ -98,7 +99,7 @@ struct `Cache Tests` {
             #expect(cache.isEmpty)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `removing every entry cancels the waiters and forgets the ready values`() async {
             let cache = Cache<String, Int>()
             cache.keep(1, for: "ready")
@@ -122,7 +123,7 @@ struct `Cache Tests` {
         #expect(cache.removeValue(for: "answer") == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a waiter that comes after its computation left computes itself`() async throws {
         let cache = Cache<String, Int>()
         _ = cache._storage.withLock { $0.begin("record") }
@@ -130,14 +131,14 @@ struct `Cache Tests` {
         #expect(try await Self.wait(in: cache, for: "record").get() == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a waiter that comes after its computation finished gets the value`() async throws {
         let cache = Cache<String, Int>()
         cache.keep(42, for: "record")
         #expect(try await Self.wait(in: cache, for: "record").get() == 42)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a waiter that is cancelled before it is queued throws cancelled`() async {
         let cache = Cache<String, Int>()
         _ = cache._storage.withLock { $0.begin("record") }
@@ -187,7 +188,7 @@ struct `Cache Tests` {
     }
 
     #if DEBUG
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `two expired readers preserve and join a replacement computation`() async throws {
             let cache = Cache<String, Int>()
             let producerStarted = Async.Gate()
@@ -227,7 +228,7 @@ struct `Cache Tests` {
 
     #if DEBUG
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `cancelling a waiter while compute is stuck resumes it promptly`() async throws {
             let cache = Cache<String, Int>()
             let producerStarted = Async.Gate()
@@ -298,7 +299,7 @@ struct `Cache Tests` {
     #endif
 
     #if DEBUG
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `cancelling the computing caller makes it and its waiters throw cancelled`() async throws {
             let cache = Cache<String, Int>()
             let producerStarted = Async.Gate()
@@ -354,7 +355,7 @@ struct `Cache Tests` {
         }
     #endif
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a failed computation does not poison the next request`() async throws {
         struct Fault: Swift::Error, Equatable {
             let code: Int
@@ -381,7 +382,7 @@ struct `Cache Tests` {
         #expect(cache.cached(for: "flaky") == 42)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a ready value is given without computing again`() async throws {
         let cache = Cache<String, Int>()
         #expect(try await cache.value(for: "answer") { 42 } == 42)
@@ -402,7 +403,7 @@ struct `Cache Tests` {
         #expect(cache.cached(for: "record") == 2)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a computation that was overtaken gives its value and keeps the newer one`() async throws {
         let cache = Cache<String, Int>()
         let value = try await cache.value(for: "record") {
@@ -413,7 +414,7 @@ struct `Cache Tests` {
         #expect(cache.cached(for: "record") == 2)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a cancelled waiter whose computation left computes itself`() async throws {
         let cache = Cache<String, Int>()
         _ = cache._storage.withLock { $0.begin("record") }
@@ -425,7 +426,7 @@ struct `Cache Tests` {
         #expect(try await task.value.get() == nil)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a waiter flagged as cancelled gets cancelled and not the computed value`() async throws {
         let cache = Cache<String, Int>()
         let outcomes = Mutex<[Result<Int, Cache<String, Int>.Error>]>([])

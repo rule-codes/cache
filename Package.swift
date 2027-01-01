@@ -79,6 +79,7 @@ let package = Package(
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Hash", package: "hash"),
                 .product(name: "Random", package: "random"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
             ]
         ),
     ],

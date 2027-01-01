@@ -1,4 +1,5 @@
 import Cardinal
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Cache
@@ -260,7 +261,7 @@ struct `Cache.Bounded Tests` {
         #expect(cache.value(forKey: Box(2))?.number == 20)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `an actor owns one and tasks share it through the actor`() async {
         actor Owner {
             var cache = Cache<Int, Int>.Bounded(capacity: 8)
