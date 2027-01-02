@@ -34,12 +34,12 @@ extension Cache {
 
         compute: @Sendable () async throws(Failure) -> Value
     ) async throws(Cache.Error) -> Value {
-        try await value(for: key, enqueued: {}, compute: compute)
+        try await value(for: key, enqueued: nil, compute: compute)
     }
 
     func value<Failure: Swift::Error>(
         for key: Key,
-        enqueued: @Sendable () -> Void,
+        enqueued: (@Sendable () -> Void)?,
         compute: @Sendable () async throws(Failure) -> Value
     ) async throws(Cache.Error) -> Value {
 
@@ -65,7 +65,7 @@ extension Cache {
 extension Cache {
 
     @usableFromInline
-    func join(_ key: Key, enqueued: @Sendable () -> Void = {}) async -> Action {
+    func join(_ key: Key, enqueued: (@Sendable () -> Void)?) async -> Action {
         let flag = Async.Waiter.Flag()
 
         return await withTaskCancellationHandler {
@@ -98,7 +98,7 @@ extension Cache {
                 if let resumption {
                     resumption.resume()
                 } else {
-                    enqueued()
+                    enqueued?()
                 }
             }
         } onCancel: {

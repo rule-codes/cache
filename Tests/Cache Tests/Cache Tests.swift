@@ -59,7 +59,7 @@ struct `Cache Tests` {
     private static func wait(
         in cache: Cache<String, Int>,
         for key: String,
-        enqueued: @Sendable () -> Void = {}
+        enqueued: (@Sendable () -> Void)? = nil
     ) async -> Result<Int?, Cache<String, Int>.Error> {
         switch await cache.join(key, enqueued: enqueued) {
         case .returnValue(let value): .success(value)
