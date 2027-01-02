@@ -8,7 +8,7 @@
     extension Allocations {
         @Test
         func `Cache.Bounded makes no allocation on stored keys`() {
-            var bounded = Cache<Int, Int>.Bounded(capacity: Cardinal(UInt(8)))
+            var bounded = Cache<Int, Int>.Bounded(capacity: Cardinal(8))
             bounded.insert(1, forKey: 1)
             bounded.insert(2, forKey: 2)
             Self.record("__CacheBounded.insert(_:forKey:)", expected: 0) { bounded.insert(1, forKey: 1) }
@@ -53,7 +53,7 @@
 
         @Test
         func `Cache.Spans makes no allocation on stored keys`() {
-            var spans = Cache<Int, Int>.Spans(capacity: Cardinal(UInt(8)))
+            var spans = Cache<Int, Int>.Spans(capacity: Cardinal(8))
             spans.keep(1, for: 1)
             spans.keep(2, for: 2)
             let same = spans
@@ -73,7 +73,7 @@
 
         @Test
         func `Cache.Traces makes no allocation on stored keys`() {
-            var traces = Cache<Int, Int>.Traces(capacity: Cardinal(UInt(8)))
+            var traces = Cache<Int, Int>.Traces(capacity: Cardinal(8))
             let key = Hash.Once(1)
             traces.keep(1, for: key)
             Self.record("__CacheTraces.found(_:where:)", expected: 0) {
@@ -88,7 +88,7 @@
 
         @Test
         func `Cache.Versioned makes no allocation on stored keys`() {
-            var versioned = Cache<Int, Int>.Versioned<Int>(capacity: Cardinal(UInt(8)))
+            var versioned = Cache<Int, Int>.Versioned<Int>(capacity: Cardinal(8))
             versioned.keep(1, for: 1, at: 1)
             Self.record("__CacheVersioned.value(for:at:)", expected: 0) {
                 Benchmark.consume(versioned.value(for: 1, at: 1))

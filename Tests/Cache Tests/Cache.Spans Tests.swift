@@ -136,7 +136,7 @@ import Testing
     }
 
     @Test func `costs beyond the largest number do not trap`() {
-        let most = Cardinal(UInt.max)
+        let most = Cardinal.max
         var spans = Cache<Int, String>.Spans(capacity: 10)
         spans.keep("a", for: 1, cost: 9)
         spans.keep("b", for: 2, cost: most)
